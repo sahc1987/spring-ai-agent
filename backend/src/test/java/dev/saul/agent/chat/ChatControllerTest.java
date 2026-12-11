@@ -41,7 +41,10 @@ class ChatControllerTest {
 
     @Test
     void rejectsAnonymousUsers() throws Exception {
-        mvc.perform(post("/api/v1/chat").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(VALID))
+        mvc.perform(post("/api/v1/chat")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error").value("unauthorized"));
     }
@@ -68,10 +71,17 @@ class ChatControllerTest {
     @Test
     @WithMockUser(username = "employee", roles = "EMPLOYEE")
     void returnsTheAgentAnswer() throws Exception {
-        when(agent.prompt().user(any(String.class)).advisors(ArgumentMatchers.<Consumer<ChatClient.AdvisorSpec>>any()).call().content())
+        when(agent.prompt()
+                        .user(any(String.class))
+                        .advisors(ArgumentMatchers.<Consumer<ChatClient.AdvisorSpec>>any())
+                        .call()
+                        .content())
                 .thenReturn("In transit with UPS.");
 
-        mvc.perform(post("/api/v1/chat").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(VALID))
+        mvc.perform(post("/api/v1/chat")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.answer").value("In transit with UPS."));
     }

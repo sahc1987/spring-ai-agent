@@ -22,7 +22,9 @@ import org.springframework.web.server.ResponseStatusException;
 class ChatController {
 
     record ChatRequest(
-            @NotBlank @Pattern(regexp = "[A-Za-z0-9-]{1,64}") String conversationId,
+            @NotBlank @Pattern(regexp = "[A-Za-z0-9-]{1,64}")
+            String conversationId,
+
             @NotBlank @Size(max = 2000) String message) {}
 
     record ChatResponse(String answer) {}

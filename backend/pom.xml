@@ -17,7 +17,7 @@
     <name>store-ops-agent</name>
 
     <properties>
-        <java.version>21</java.version>
+        <java.version>25</java.version>
         <spring-ai.version>2.1.0</spring-ai.version>
     </properties>
 
@@ -105,6 +105,7 @@
                 <artifactId>spotless-maven-plugin</artifactId>
                 <version>3.12.0</version>
                 <configuration>
+                    <lineEndings>UNIX</lineEndings>
                     <java>
                         <palantirJavaFormat/>
                     </java>

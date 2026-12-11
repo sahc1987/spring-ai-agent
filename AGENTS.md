@@ -5,7 +5,7 @@ Status: Complete
 ## Project summary
 
 Store Ops Agent is a portfolio Spring AI agent for store staff: it answers order and late-shipment questions, answers policy questions from documents (RAG), and creates refund requests that a manager approves.
-Backend: Java 21, Spring Boot 4.2, Spring AI 2.1.0, PostgreSQL + pgvector. Frontend: Vite + React + TypeScript + Tailwind.
+Backend: Java 25, Spring Boot 4.2, Spring AI 2.1.0, PostgreSQL + pgvector. Frontend: Vite + React + TypeScript + Tailwind.
 Chat runs on Anthropic Claude Haiku; embeddings on local Ollama. Everything runs locally with Docker Compose.
 
 ## Commands
@@ -15,7 +15,7 @@ Chat runs on Anthropic Claude Haiku; embeddings on local Ollama. Everything runs
 | Install | `cp .env.example .env` (add `ANTHROPIC_API_KEY`), `cd frontend && npm install` |
 | Start services | `docker compose up -d postgres ollama` then `docker compose exec ollama ollama pull nomic-embed-text` |
 | Dev backend | `cd backend && ./mvnw spring-boot:run` |
-| Dev frontend | `cd frontend && npm run dev` (proxies `/api` to `:8080`) |
+| Dev frontend | `cd frontend && npm run dev` (proxies `/api` to `:8090`) |
 | Full demo | `docker compose up --build` then open `http://localhost:8081` |
 | Build | `cd backend && ./mvnw package` · `cd frontend && npm run build` |
 | Test | `cd backend && ./mvnw verify` · `cd frontend && npm run test -- --run` · `npx playwright test` |

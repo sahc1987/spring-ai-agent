@@ -6,7 +6,7 @@ Status: backend skeleton (login + chat endpoint with session memory). See [PRD.m
 
 ## Stack
 
-Java 21 · Spring Boot 4.2 · Spring AI 2.1.0 · PostgreSQL 17 + pgvector · Anthropic Claude Haiku
+Java 25 · Spring Boot 4.2 · Spring AI 2.1.0 · PostgreSQL 17 + pgvector · Anthropic Claude Haiku
 
 ```mermaid
 flowchart LR
@@ -19,7 +19,7 @@ flowchart LR
 
 ## Run locally
 
-Needs JDK 21 and Docker.
+Needs JDK 25 and Docker.
 
 ```bash
 cp .env.example .env            # add your ANTHROPIC_API_KEY
@@ -44,12 +44,12 @@ Every POST needs the `X-XSRF-TOKEN` header with the value of the `XSRF-TOKEN` co
 Try it with curl:
 
 ```bash
-curl -c jar -b jar -s localhost:8080/actuator/health > /dev/null   # gets the XSRF-TOKEN cookie
+curl -c jar -b jar -s localhost:8090/actuator/health > /dev/null   # gets the XSRF-TOKEN cookie
 TOKEN=$(grep XSRF-TOKEN jar | awk '{print $7}')
-curl -c jar -b jar -H "X-XSRF-TOKEN: $TOKEN" -d "username=employee&password=employee123" localhost:8080/api/v1/auth/login
+curl -c jar -b jar -H "X-XSRF-TOKEN: $TOKEN" -d "username=employee&password=employee123" localhost:8090/api/v1/auth/login
 TOKEN=$(grep XSRF-TOKEN jar | awk '{print $7}')
 curl -c jar -b jar -H "X-XSRF-TOKEN: $TOKEN" -H "Content-Type: application/json" \
-  -d '{"conversationId":"c-1","message":"Hola, ¿qué puedes hacer?"}' localhost:8080/api/v1/chat
+  -d '{"conversationId":"c-1","message":"Hola, ¿qué puedes hacer?"}' localhost:8090/api/v1/chat
 ```
 
 ## Test

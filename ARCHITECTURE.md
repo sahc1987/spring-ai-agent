@@ -11,7 +11,7 @@ Status: Complete
 
 | Layer | Choice |
 | --- | --- |
-| Backend | Java 21, Spring Boot 4.2.x, Spring AI 2.1.0, Maven |
+| Backend | Java 25, Spring Boot 4.2.x, Spring AI 2.1.0, Maven |
 | Web | `spring-boot-starter-webmvc`, `spring-boot-starter-validation`, Spring Security |
 | AI | `spring-ai-starter-model-anthropic` (chat), `spring-ai-starter-model-ollama` (embeddings only) |
 | Memory | `spring-ai-starter-model-session-jdbc` (session memory with compaction) |
@@ -48,7 +48,7 @@ spring-ai-agent/
 
 | Env | Where | Notes |
 | --- | --- | --- |
-| dev | Local: `./mvnw spring-boot:run` + `npm run dev`, Postgres and Ollama in Docker | Vite proxies `/api` to `localhost:8080` |
+| dev | Local: `./mvnw spring-boot:run` + `npm run dev`, Postgres and Ollama in Docker | Vite proxies `/api` to `localhost:8090` |
 | demo (prod-like) | Local Docker Compose: `postgres`, `ollama`, `backend`, `web` (Nginx) | Nginx serves the React build and forwards `/api` to the backend, so everything is one origin |
 
 No cloud hosting in the MVP. AWS is a v2 option.
@@ -71,7 +71,7 @@ No MCP in the MVP.
 | Variable | Used for | Default (dev) |
 | --- | --- | --- |
 | `ANTHROPIC_API_KEY` | Chat model | none, required |
-| `DB_URL` | JDBC URL | `jdbc:postgresql://localhost:5432/agent` |
+| `DB_URL` | JDBC URL | `jdbc:postgresql://localhost:5434/agent` |
 | `DB_USER` / `DB_PASSWORD` | Database login | `agent` / `agent` |
 | `OLLAMA_BASE_URL` | Embeddings | `http://localhost:11434` |
 | `SPRING_PROFILES_ACTIVE` | `dev` or `demo` | `dev` |

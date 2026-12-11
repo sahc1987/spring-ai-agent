@@ -39,8 +39,7 @@ public class ApiErrors {
     @ExceptionHandler(ResponseStatusException.class)
     ResponseEntity<ApiError> status(ResponseStatusException e) {
         HttpStatus status = HttpStatus.valueOf(e.getStatusCode().value());
-        return ResponseEntity.status(status)
-                .body(new ApiError(status.name().toLowerCase(), e.getReason()));
+        return ResponseEntity.status(status).body(new ApiError(status.name().toLowerCase(), e.getReason()));
     }
 
     @ExceptionHandler(Exception.class)

@@ -1,0 +1,10 @@
+# Keep LF in the repo and working tree so Spotless (lineEndings UNIX) passes on every OS
+* text=auto eol=lf
+
+# Windows scripts need CRLF to run in cmd.exe
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+*.jar binary
+*.png binary
+*.jpg binary

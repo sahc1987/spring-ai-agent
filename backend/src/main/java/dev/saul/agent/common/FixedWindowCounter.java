@@ -26,7 +26,8 @@ public class FixedWindowCounter {
     /** Records one hit and returns the count in the current window, including this hit. */
     public int hit(String key) {
         Instant now = clock.instant();
-        return windows.compute(key, (k, w) -> isLive(w, now) ? new Window(w.start(), w.count() + 1) : new Window(now, 1))
+        return windows.compute(
+                        key, (k, w) -> isLive(w, now) ? new Window(w.start(), w.count() + 1) : new Window(now, 1))
                 .count();
     }
 

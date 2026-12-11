@@ -6,7 +6,7 @@ services:
       POSTGRES_USER: ${DB_USER:-agent}
       POSTGRES_PASSWORD: ${DB_PASSWORD:-agent}
     ports:
-      - "5432:5432"
+      - "5434:5432"  # ponytail: 5434 so it never collides with a local Postgres on 5432 or other projects on 5433
     volumes:
       - pgdata:/var/lib/postgresql/data
 
