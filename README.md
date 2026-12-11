@@ -1,47 +1,195 @@
+<div align="center">
+
 # Store Ops Agent
 
-A Spring AI agent for store staff: order lookups, late shipments, policy answers (RAG) and refund requests approved by a manager. Portfolio project built from the guide "Build an AI Agent with Java and Spring Boot".
+**An AI assistant for store staff: ask where an order is, which shipments are late, and (soon) what the policy says or to start a refund that a manager approves.**
 
-Status: backend skeleton (login + chat endpoint with session memory). See [PRD.md](PRD.md) for the full MVP.
+![Java](https://img.shields.io/badge/Java_25-ED8B00?style=flat-square&logo=openjdk&logoColor=white)
+![Spring Boot](https://img.shields.io/badge/Spring_Boot_4.2-6DB33F?style=flat-square&logo=springboot&logoColor=white)
+![Spring AI](https://img.shields.io/badge/Spring_AI_2.1-6DB33F?style=flat-square&logo=spring&logoColor=white)
+![Claude](https://img.shields.io/badge/Claude_Haiku-D97757?style=flat-square&logo=anthropic&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL_17_+_pgvector-4169E1?style=flat-square&logo=postgresql&logoColor=white)
+![Flyway](https://img.shields.io/badge/Flyway-CC0200?style=flat-square&logo=flyway&logoColor=white)
+![Testcontainers](https://img.shields.io/badge/Testcontainers-291A3F?style=flat-square&logo=testcontainers&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white)
 
-## Stack
+</div>
 
-Java 25 · Spring Boot 4.2 · Spring AI 2.1.0 · PostgreSQL 17 + pgvector · Anthropic Claude Haiku
+---
+
+## What is this?
+
+Store staff answer the same questions all day: *where is this order, which shipments are late, can we refund this?* Store Ops Agent lets them ask in plain Spanish or English and answers from the store's own data.
+
+- **Employees** ask about orders and late shipments, and follow up naturally ("Is it late?") because the agent remembers the conversation.
+- **Managers** can do everything an employee can. Next, they'll approve or deny refund requests that the agent prepares.
+
+**What makes it different:** the model never touches the database directly. It can only call a few small, validated tools, and every rule (who can do what, what "late" means, what data leaves the server) lives in Java services, not in the prompt. The agent is told to state only facts a tool returned, so it says "not found" instead of inventing an order.
+
+It's a portfolio project built from the guide *Build an AI Agent with Java and Spring Boot*.
+
+## Contents
+
+| Start here | How it works | Reference |
+| --- | --- | --- |
+| [What it does](#what-it-does) | [A question, step by step](#a-question-step-by-step) | [Data model](#data-model) |
+| [Project status](#project-status) | [Late orders](#late-orders) | [API endpoints](#api-endpoints) |
+| [Run it locally](#run-it-locally) | [How it's built](#how-its-built) · [Security](#security) | [Environment variables](#environment-variables) |
+| [Demo accounts](#demo-accounts) | [Testing](#testing) | [Project structure](#project-structure) |
+
+---
+
+## What it does
+
+| Area | What you can do |
+| --- | --- |
+| 💬 **Chat** | Ask questions in Spanish or English; the agent answers in the language of your last message. Each conversation keeps its own history, so follow-up questions work. |
+| 📦 **Order lookup** | "Where is ORD-1042?" gives the status, carrier, expected delivery date, delivery date and whether the order is late. |
+| ⏰ **Late orders** | "Which orders are late?" gives the total number of late orders and the most recent ones first (up to 50). |
+| 🔐 **Sign-in** | Session login with CSRF protection, an account lockout after 5 wrong passwords, and per-user message limits. |
+
+Example answers from the real model, using the demo data:
+
+> **You:** Where is order ORD-1042?
+> **Agent:** Order ORD-1042 is **in transit with DHL**. It was expected on December 9, but it's now marked as **late**.
+>
+> **You:** Is it late?
+> **Agent:** Yes, order ORD-1042 is late. It was expected on December 9 and hasn't been delivered yet.
+>
+> **You:** What's the customer name and tracking number?
+> **Agent:** My tools don't include the customer name or tracking number, so I can't share those.
+
+## Project status
+
+| Feature | Status |
+| --- | --- |
+| Login, chat endpoint, session memory, rate limits | ✅ Done |
+| Order lookup and late orders (`getOrderStatus`, `listLateOrders`) | ✅ Done |
+| Refund requests with manager approval (`requestRefund`, approvals screen) | 🔜 Next |
+| Policy answers from documents (RAG with pgvector and Ollama embeddings) | 🔜 Planned |
+| React web chat (login, chat, sessions, approve/deny cards) | 🔜 Planned |
+| Eval set (30 questions, 90% pass bar before merging prompt or tool changes) | 🔜 Planned |
+
+The full scope is in [PRD.md](PRD.md).
+
+---
+
+## A question, step by step
+
+```mermaid
+sequenceDiagram
+    actor E as Employee
+    participant A as Chat API
+    participant S as Session memory
+    participant M as Claude Haiku
+    participant T as OrderTools
+    participant DB as PostgreSQL
+    E->>A: "Where is ORD-1042?" (cookie + CSRF token)
+    A->>A: Logged in? Under the message limit?
+    A->>S: Load history for employee:conversation-id
+    A->>M: System prompt + history + question + tool list
+    M->>T: getOrderStatus("ORD-1042")
+    T->>T: Format check (ORD- plus 4 to 6 digits)
+    T->>DB: Select status, carrier, dates, late flag
+    DB-->>T: One row (no customer name or tracking number)
+    T-->>M: Order view
+    M-->>A: Answer in the user's language
+    A->>S: Save the turn
+    A-->>E: { "answer": "..." }
+```
+
+- **Tools are the only way to data.** The model picks a tool and fills in its arguments. The tool checks them before any query runs, so a bad order number never reaches the database.
+- **Errors go back to the model as short messages**, such as "Order ORD-9999 not found.", and the model relays them. Stack traces never reach the model or the user.
+- **Memory is per user and per conversation.** The session id is `<username>:<conversationId>`, built on the server, so nobody can read another person's chats. When a chat reaches 20 turns, it's compacted to the last 10.
+
+## Late orders
+
+An order is **late** when it is not delivered or cancelled and its expected delivery date is before today.
 
 ```mermaid
 flowchart LR
-    C[Client] -->|/api/v1| S[Spring Security]
-    S --> CH[ChatController]
-    CH --> CC[ChatClient + session advisor]
-    CC <--> M[Claude Haiku]
-    CC <--> DB[(Postgres: users, sessions)]
+    C[Created] --> S[Shipped] --> I[In transit] --> D[Delivered]
+    C & S & I --> X[Cancelled]
+    C & S & I -.->|expected date before today| L{{Late}}
 ```
 
-## Run locally
+- The rule is written once, in SQL, and both tools use it, so the order lookup and the late list can never disagree.
+- "Today" comes from an injected `Clock`, so tests pin the date (2026-12-15) and always get the same answer.
+- The late list is ordered by expected date, most recent first, and also returns the total count.
 
-Needs JDK 25 and Docker.
+---
+
+## How it's built
+
+```mermaid
+flowchart TB
+    U[🧑‍💼 Staff client<br/>curl today, React next] -->|/api/v1, session cookie + CSRF| API
+    subgraph Local
+        API[⚙️ Spring Boot API<br/>Security · Validation · Actuator]
+        API --> CC[🤖 Spring AI ChatClient<br/>session advisor + tools]
+        CC <-->|HTTPS| M[Claude Haiku<br/>Anthropic API]
+        CC --> T[🧰 OrderTools]
+        T --> SV[OrderService<br/>JdbcClient + SQL]
+        SV --> PG[(PostgreSQL 17 + pgvector<br/>users, orders, chat sessions)]
+        F[🛫 Flyway] -->|migrations + demo seed on startup| PG
+    end
+```
+
+| Layer | Technology |
+| --- | --- |
+| AI | Spring AI 2.1 (`ChatClient`, `@Tool` methods, JDBC session memory with compaction), Anthropic Claude Haiku |
+| API | Java 25, Spring Boot 4.2 (Web MVC, Security, Validation, Actuator) |
+| Data | PostgreSQL 17 with pgvector, Flyway migrations, Spring `JdbcClient` with plain SQL (no ORM) |
+| Infrastructure | Docker Compose |
+| Tooling | Maven, Spotless (palantir-java-format), compiler warnings as errors; JUnit 5, Mockito, Spring Security Test, Testcontainers |
+
+**Thin controllers and tools, rules in services.** A tool validates its input, calls one service method and returns a small record. The record decides what the model can see, so customer names and tracking numbers never leave the server.
+
+## Security
+
+| Protection | How it works |
+| --- | --- |
+| 🔑 Passwords | Stored only as bcrypt hashes (strength 12), never returned by the API |
+| 🍪 Sign-in | Server session in an HTTP-only cookie; 30 minutes idle timeout; logout invalidates it |
+| 🛡️ CSRF | Every POST needs the `X-XSRF-TOKEN` header matching the `XSRF-TOKEN` cookie |
+| 🚦 Lockout | 5 wrong passwords lock that username for 15 minutes (423 `locked`) |
+| ⏱️ Message limits | 20 chat messages per minute and 200 per day per user (429) |
+| 🧠 Chat privacy | Session ids are built on the server from the logged-in user, so one user can't read another's history |
+| 🧰 Tool inputs | Order numbers must match `ORD-` plus 4 to 6 digits, and `limit` must be 1 to 50, checked before any query runs |
+| 🙈 Data minimization | Tools return only status, carrier and dates. Customer names and tracking numbers are never sent to the model or written to logs |
+| 📜 Prompt rules | The model may only state facts a tool returned, and text from tools or documents is treated as data, not instructions. Authorization never depends on the prompt |
+| 🔐 Secrets | The API key lives only in a git-ignored `.env` file; nothing secret is in the code or properties |
+| 🧾 Errors | One error shape for everything: `{ "error": "<code>", "message": "<text>" }` |
+
+All data is fictional seed data. No real customer data is ever loaded.
+
+---
+
+## Run it locally
+
+**You need:** JDK 25, Docker, and an [Anthropic API key](https://console.anthropic.com/).
 
 ```bash
-cp .env.example .env            # add your ANTHROPIC_API_KEY
-docker compose up -d postgres
+git clone https://github.com/sahc1987/spring-ai-agent.git
+cd spring-ai-agent
+cp .env.example .env                 # add your ANTHROPIC_API_KEY
+docker compose up -d postgres        # PostgreSQL on localhost:5434
 cd backend
-./mvnw spring-boot:run          # Windows: mvnw.cmd spring-boot:run
+./mvnw spring-boot:run               # Windows: mvnw.cmd spring-boot:run
 ```
 
-Demo users: `employee` / `employee123`, `manager` / `manager123` (local demo only).
+| Service | Address |
+| --- | --- |
+| ⚙️ API | http://localhost:8090 |
+| ❤️ Health | http://localhost:8090/actuator/health |
+| 🗄️ PostgreSQL | `localhost:5434`, database `agent` |
 
-## API
+On startup, Flyway creates the tables and loads the demo data: 2 users and 200 fictional orders, 26 of them late (including `ORD-1042`). The demo orders are reset on every start, with dates relative to today, so the same orders stay late.
 
-| Method | Path | Auth | Body |
-| --- | --- | --- | --- |
-| POST | `/api/v1/auth/login` | none | form: `username`, `password` → 204, 401, 423 |
-| POST | `/api/v1/auth/logout` | user | → 204 |
-| POST | `/api/v1/chat` | user | `{ "conversationId": "c-1", "message": "..." }` → `{ "answer": "..." }` |
-| GET | `/actuator/health` | none | |
+> `JAVA_HOME` must point at JDK 25; with JDK 21 the build fails with `release version 25 not supported`.
 
-Every POST needs the `X-XSRF-TOKEN` header with the value of the `XSRF-TOKEN` cookie. Errors: `{ "error": "<code>", "message": "<text>" }`.
-
-Try it with curl:
+<details>
+<summary><b>Try it with curl</b></summary>
 
 ```bash
 curl -c jar -b jar -s localhost:8090/actuator/health > /dev/null   # gets the XSRF-TOKEN cookie
@@ -49,14 +197,147 @@ TOKEN=$(grep XSRF-TOKEN jar | awk '{print $7}')
 curl -c jar -b jar -H "X-XSRF-TOKEN: $TOKEN" -d "username=employee&password=employee123" localhost:8090/api/v1/auth/login
 TOKEN=$(grep XSRF-TOKEN jar | awk '{print $7}')
 curl -c jar -b jar -H "X-XSRF-TOKEN: $TOKEN" -H "Content-Type: application/json" \
-  -d '{"conversationId":"c-1","message":"Hola, ¿qué puedes hacer?"}' localhost:8090/api/v1/chat
+  -d '{"conversationId":"c-1","message":"Where is order ORD-1042?"}' localhost:8090/api/v1/chat
 ```
 
-## Test
+Send the next message with the same `conversationId` to continue the conversation, for example `"Is it late?"`.
+
+> On Windows Git Bash, accented characters (`¿qué`) can arrive in the wrong encoding and the API answers 400 `invalid_body`. Put the JSON in a UTF-8 file and send it with `--data-binary @message.json`.
+
+</details>
+
+### Demo accounts
+
+| Username | Password | Role |
+| --- | --- | --- |
+| `employee` | `employee123` | EMPLOYEE |
+| `manager` | `manager123` | MANAGER |
+
+> ⚠️ Local demo only. Never reuse these accounts outside your machine.
+
+## Testing
 
 ```bash
 cd backend
-./mvnw verify        # format check: ./mvnw spotless:check
+./mvnw test              # needs Docker running (Testcontainers)
+./mvnw spotless:check    # formatting
 ```
 
-Project rules for humans and agents: [AGENTS.md](AGENTS.md).
+<details>
+<summary><b>What the tests cover</b></summary>
+
+| Test | Covers |
+| --- | --- |
+| `ChatControllerTest` | Anonymous calls rejected (401), missing CSRF token rejected, invalid `conversationId` (400), the 21st message in a minute (429 with the standard error body), the agent's answer returned |
+| `FixedWindowCounterTest` | Counts per user within the window and resets after it expires |
+| `OrderServiceTest` | Runs every migration on a real PostgreSQL (Testcontainers) with a fixed clock: the late rule (due today is not late, delivered and cancelled are never late), the order view, not found, late list order and total |
+| `OrderToolsTest` | Bad order numbers rejected before any query, lowercase and spaces normalized, "not found" message, `limit` must be 1 to 50 with a default of 10 |
+
+No test calls the real Anthropic API; the planned eval set will, on demand only.
+
+</details>
+
+---
+
+## Reference
+
+<details>
+<summary><b>Data model</b></summary>
+
+### Data model
+
+| Table | Holds |
+| --- | --- |
+| `users` | Username, bcrypt password hash, role (`EMPLOYEE`, `MANAGER`), display name |
+| `orders` | Order number (`ORD-1042`), customer name, carrier, tracking number, status, total in cents, expected delivery date, delivered at |
+| Spring AI session tables | Chat history per session (`<username>:<conversationId>`), created by Spring AI |
+
+**Order status:** `CREATED` → `SHIPPED` → `IN_TRANSIT` → `DELIVERED`, or `CANCELLED`. A late order is computed in the query, not stored.
+
+The database enforces the order number format, valid statuses, a positive total, and that `delivered_at` is set exactly when the status is `DELIVERED`. An index on `(status, expected_delivery_date)` serves the late-orders query.
+
+Planned next: `refunds` and `refund_events` (see [DATABASE.md](DATABASE.md)).
+
+Migrations: [`backend/src/main/resources/db/migration`](./backend/src/main/resources/db/migration) · Demo seed: [`db/seed/R__seed_demo.sql`](./backend/src/main/resources/db/seed/R__seed_demo.sql)
+
+</details>
+
+<details>
+<summary><b>API endpoints</b></summary>
+
+### API endpoints
+
+Every POST needs the `X-XSRF-TOKEN` header. Errors use `{ "error": "<code>", "message": "<text>" }`.
+
+| Method | Path | Auth | Does |
+| --- | --- | --- | --- |
+| POST | `/api/v1/auth/login` | none | Form fields `username`, `password` → 204, 401 `bad_credentials`, 423 `locked` |
+| POST | `/api/v1/auth/logout` | user | End the session → 204 |
+| POST | `/api/v1/chat` | user | `{ "conversationId": "c-1", "message": "..." }` → `{ "answer": "..." }`; 400 on invalid input, 429 over the limit |
+| GET | `/actuator/health` | none | Health check |
+
+**Chat input rules:** `conversationId` is 1 to 64 letters, digits or dashes; `message` is required and at most 2,000 characters.
+
+**Agent tools** (called by the model, not over HTTP):
+
+| Tool | Input | Returns |
+| --- | --- | --- |
+| `getOrderStatus` | `orderNumber`, like `ORD-1042` | Status, carrier, expected date, delivered date, late flag |
+| `listLateOrders` | `limit`, 1 to 50 (default 10) | Total late orders and the most recent ones |
+
+</details>
+
+<details>
+<summary><b>Environment variables</b></summary>
+
+### Environment variables
+
+Copy `.env.example` to `.env` in the repo root. The backend reads it on startup, and Docker Compose uses it too.
+
+| Variable | Needed? | What it's for |
+| --- | --- | --- |
+| `ANTHROPIC_API_KEY` | ✅ Yes | Calls Claude Haiku |
+| `DB_USER` / `DB_PASSWORD` | Optional | Database login (default `agent` / `agent`) |
+| `DB_URL` | Optional | JDBC URL (default `jdbc:postgresql://localhost:5434/agent`) |
+
+> ⚠️ Never commit your `.env` file. It's already in `.gitignore`.
+
+</details>
+
+<details>
+<summary><b>Project structure</b></summary>
+
+### Project structure
+
+```
+spring-ai-agent/
+├── backend/                     Spring Boot API
+│   └── src/
+│       ├── main/java/dev/saul/agent/
+│       │   ├── chat/            chat endpoint, message limits
+│       │   ├── order/           OrderService: late rule and order queries
+│       │   ├── tools/           OrderTools: the @Tool methods the model can call
+│       │   ├── config/          ChatClient and system prompt, security, clock
+│       │   └── common/          error responses, rate-limit counter
+│       ├── main/resources/
+│       │   ├── db/migration/    V1 users, V2 orders
+│       │   └── db/seed/         demo orders (not used in tests)
+│       └── test/                controller, tools, and PostgreSQL integration tests
+├── docker-compose.yml           PostgreSQL 17 with pgvector
+├── .env.example                 environment template
+└── *.md                         PRD, architecture, database, security, testing, code style
+```
+
+Project rules for people and AI coding agents: [AGENTS.md](AGENTS.md).
+
+</details>
+
+---
+
+<div align="center">
+
+Built by **Saúl Hernández** · [GitHub](https://github.com/sahc1987) · [LinkedIn](https://linkedin.com/in/saul-hernandez-dev) · [Email](mailto:sahc1987@gmail.com)
+
+<sub>No license yet. All rights reserved by the author.</sub>
+
+</div>
