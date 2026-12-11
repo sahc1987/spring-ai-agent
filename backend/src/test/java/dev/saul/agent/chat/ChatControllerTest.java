@@ -9,6 +9,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import dev.saul.agent.common.ApiErrors;
 import dev.saul.agent.config.SecurityConfig;
+import dev.saul.agent.refund.RefundService;
+import dev.saul.agent.refund.RefundService.Proposal;
+import dev.saul.agent.tools.RefundTools;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
 import java.util.function.Consumer;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
@@ -35,6 +41,9 @@ class ChatControllerTest {
 
     @MockitoBean
     DataSource dataSource;
+
+    @MockitoBean
+    RefundService refunds;
 
     static final String VALID = """
             {"conversationId":"c-1","message":"Where is ORD-1042?"}""";
@@ -92,16 +101,20 @@ class ChatControllerTest {
     void returnsTheAgentAnswer() throws Exception {
         when(agent.prompt()
                         .user(any(String.class))
+                        .toolContext(Map.of(RefundTools.USERNAME, "employee"))
                         .advisors(ArgumentMatchers.<Consumer<ChatClient.AdvisorSpec>>any())
                         .call()
                         .content())
                 .thenReturn("In transit with UPS.");
+        when(refunds.openProposal("employee"))
+                .thenReturn(Optional.of(new Proposal(UUID.randomUUID(), "ORD-1042", 2499, "Damaged")));
 
         mvc.perform(post("/api/v1/chat")
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(VALID))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.answer").value("In transit with UPS."));
+                .andExpect(jsonPath("$.answer").value("In transit with UPS."))
+                .andExpect(jsonPath("$.pendingRefund.amountCents").value(2499));
     }
 }

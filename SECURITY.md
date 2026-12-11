@@ -21,7 +21,7 @@ Status: Complete
 | Approve or deny a refund | No | Yes, but not one they requested |
 | Read `/actuator/metrics` | No | Yes |
 
-Authorization is enforced in the service layer (`@PreAuthorize` plus explicit checks), never by the model. Tools read the current user from `ToolContext`, which the model cannot see or change.
+Authorization is enforced by a URL rule (approve/deny need `MANAGER`) and again in the service layer, which reads the role from the database, never by the model. Tools read the current user from `ToolContext`, which the model cannot see or change.
 
 ## Sensitive data inventory and how it is protected
 

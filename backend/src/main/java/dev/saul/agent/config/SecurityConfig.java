@@ -8,6 +8,7 @@ import java.time.Duration;
 import javax.sql.DataSource;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.LockedException;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -47,6 +48,9 @@ public class SecurityConfig {
     SecurityFilterChain api(HttpSecurity http) throws Exception {
         return http.authorizeHttpRequests(auth -> auth.requestMatchers("/api/v1/auth/login", "/actuator/health")
                         .permitAll()
+                        // RefundService checks the role again from the database
+                        .requestMatchers(HttpMethod.POST, "/api/v1/refunds/*/approve", "/api/v1/refunds/*/deny")
+                        .hasRole("MANAGER")
                         .anyRequest()
                         .authenticated())
                 .formLogin(form -> form.loginProcessingUrl("/api/v1/auth/login")
