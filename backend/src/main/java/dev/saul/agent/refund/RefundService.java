@@ -62,11 +62,9 @@ public class RefundService {
         this.jdbc = jdbc;
     }
 
-    /** Checks the refund and keeps it for the user to confirm. A null amount means the full order total. */
+    /** Checks the refund and keeps it for the user to confirm. A null amount means everything still refundable. */
     public Proposal propose(String username, String orderNumber, Integer amountCents, String reason) {
-        OrderRef order = findOrder(orderNumber);
-        int amount = amountCents == null ? order.totalCents() : amountCents;
-        check(order, amount);
+        int amount = check(findOrder(orderNumber), amountCents);
         var proposal = new Proposal(UUID.randomUUID(), orderNumber, amount, reason);
         proposals.put(username, proposal);
         return proposal;
@@ -88,7 +86,7 @@ public class RefundService {
             throw new ResponseStatusException(NOT_FOUND, "No refund is waiting for your confirmation.");
         }
         OrderRef order = findOrder(proposal.orderNumber());
-        check(order, proposal.amountCents()); // the order may have changed since the proposal
+        check(order, proposal.amountCents()); // another refund may have been approved since the proposal
         long id;
         try {
             id = jdbc.sql("""
@@ -150,22 +148,36 @@ public class RefundService {
         return find(refundId);
     }
 
-    private void check(OrderRef order, int amountCents) {
-        if (amountCents <= 0) {
-            throw new ResponseStatusException(BAD_REQUEST, "The refund amount must be more than 0.");
-        }
-        if (amountCents > order.totalCents()) {
-            throw new ResponseStatusException(
-                    BAD_REQUEST, "The refund can't be more than the order total (" + order.totalCents() + " cents).");
-        }
-        boolean pending = jdbc.sql("select exists (select 1 from refunds where order_id = :id and status = 'PENDING')")
-                .param("id", order.id())
-                .query(Boolean.class)
-                .single();
-        if (pending) {
+    /**
+     * Returns the amount to refund: the one asked for, or everything still refundable when it's null. Approved refunds
+     * count against the order total. A pending refund blocks new ones, so two refunds can never race for the rest.
+     */
+    private int check(OrderRef order, Integer amountCents) {
+        RefundTotals totals =
+                jdbc.sql("""
+                        select exists (select 1 from refunds where order_id = :id and status = 'PENDING') as pending,
+                               (select coalesce(sum(amount_cents), 0) from refunds
+                                where order_id = :id and status = 'APPROVED') as approved_cents""").param("id", order.id()).query(RefundTotals.class).single();
+        if (totals.pending()) {
             throw pendingExists();
         }
+        long left = order.totalCents() - totals.approvedCents();
+        if (left <= 0) {
+            throw new ResponseStatusException(CONFLICT, "This order was already fully refunded.");
+        }
+        int amount = amountCents == null ? (int) left : amountCents;
+        if (amount <= 0) {
+            throw new ResponseStatusException(BAD_REQUEST, "The refund amount must be more than 0.");
+        }
+        if (amount > left) {
+            throw new ResponseStatusException(
+                    BAD_REQUEST,
+                    "The refund can't be more than what's left to refund on this order (" + left + " cents).");
+        }
+        return amount;
     }
+
+    private record RefundTotals(boolean pending, long approvedCents) {}
 
     private static ResponseStatusException pendingExists() {
         return new ResponseStatusException(CONFLICT, "This order already has a pending refund.");

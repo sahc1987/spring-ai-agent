@@ -34,13 +34,36 @@ class RefundServiceTest {
                 .load()
                 .migrate();
         jdbc = JdbcClient.create(dataSource);
-        for (int i = 1; i <= 9; i++) {
+        for (int i = 1; i <= 11; i++) {
             jdbc.sql("""
                             insert into orders (order_number, customer_name, carrier, status, total_cents,
                                                 expected_delivery_date)
-                            values (:number, 'Test Customer', 'UPS', 'IN_TRANSIT', 5000, current_date)""").param("number", "ORD-200" + i).update();
+                            values (:number, 'Test Customer', 'UPS', 'IN_TRANSIT', 5000, current_date)""").param("number", "ORD-" + (2000 + i)).update();
         }
         service = new RefundService(jdbc);
+    }
+
+    @Test
+    void approvedRefundsNeverAddUpToMoreThanTheTotal() {
+        // A full refund approved: nothing is left on the order
+        long full = service.confirm(
+                        "employee",
+                        service.propose("employee", "ORD-2010", null, "x").id())
+                .id();
+        service.decide(full, "manager", true, null);
+        assertStatus(() -> service.propose("employee", "ORD-2010", 100, "x"), 409);
+        assertStatus(() -> service.propose("employee", "ORD-2010", null, "x"), 409);
+
+        // A partial refund approved: only the rest can still be refunded
+        long part = service.confirm(
+                        "employee",
+                        service.propose("employee", "ORD-2011", 3000, "x").id())
+                .id();
+        service.decide(part, "manager", true, null);
+        assertStatus(() -> service.propose("employee", "ORD-2011", 2001, "x"), 400);
+        assertThat(service.propose("employee", "ORD-2011", null, "x").amountCents())
+                .as("no amount means what's left")
+                .isEqualTo(2000);
     }
 
     @Test

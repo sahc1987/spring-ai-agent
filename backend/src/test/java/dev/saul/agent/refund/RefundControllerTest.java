@@ -70,6 +70,20 @@ class RefundControllerTest {
     }
 
     @Test
+    @WithMockUser(username = "manager", roles = "MANAGER")
+    void springErrorsKeepTheir4xxStatusInOurShape() throws Exception {
+        mvc.perform(post("/api/v1/refunds/abc/approve").with(csrf()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("bad_request"));
+        mvc.perform(get("/api/v1/refunds/nope"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error").value("not_found"));
+        mvc.perform(get("/api/v1/refunds/confirm"))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(jsonPath("$.error").value("method_not_allowed"));
+    }
+
+    @Test
     @WithMockUser(username = "employee", roles = "EMPLOYEE")
     void confirmNeedsAProposalId() throws Exception {
         mvc.perform(post("/api/v1/refunds/confirm")

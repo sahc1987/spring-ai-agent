@@ -1,6 +1,8 @@
 package dev.saul.agent.config;
 
 import dev.saul.agent.common.FixedWindowCounter;
+import jakarta.servlet.Filter;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.time.Clock;
@@ -9,24 +11,25 @@ import javax.sql.DataSource;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
-import org.springframework.security.authentication.LockedException;
-import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
-import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.jdbc.JdbcDaoImpl;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
 @Configuration
-@EnableMethodSecurity
 public class SecurityConfig {
 
-    static final int MAX_LOGIN_FAILURES = 5;
+    static final String LOGIN = "/api/v1/auth/login";
+    static final int MAX_LOGIN_FAILURES = 5; // per username and IP: a stranger can't lock someone else out
+    static final int MAX_IP_FAILURES = 20; // per IP, any username: stops guessing many usernames
 
-    // ponytail: keyed by the username typed, so the map can grow under a flood of fake names; fine for a local demo
-    private final FixedWindowCounter loginFailures = new FixedWindowCounter(Duration.ofMinutes(15), Clock.systemUTC());
+    // ponytail: in memory and keyed by what callers type, so the maps can grow under a flood of fake names;
+    // fine for a local demo. Behind a proxy, set server.forward-headers-strategy=native so the IP is the client's.
+    private final FixedWindowCounter userFailures = new FixedWindowCounter(Duration.ofMinutes(15), Clock.systemUTC());
+    private final FixedWindowCounter ipFailures = new FixedWindowCounter(Duration.ofMinutes(15), Clock.systemUTC());
 
     @Bean
     PasswordEncoder passwordEncoder() {
@@ -39,34 +42,27 @@ public class SecurityConfig {
         jdbc.setDataSource(dataSource);
         jdbc.setUsersByUsernameQuery("select username, password_hash, true from users where username = ?");
         jdbc.setAuthoritiesByUsernameQuery("select username, 'ROLE_' || role from users where username = ?");
-        return username -> User.withUserDetails(jdbc.loadUserByUsername(username))
-                .accountLocked(loginFailures.count(username) >= MAX_LOGIN_FAILURES)
-                .build();
+        return jdbc;
     }
 
     @Bean
     SecurityFilterChain api(HttpSecurity http) throws Exception {
-        return http.authorizeHttpRequests(auth -> auth.requestMatchers("/api/v1/auth/login", "/actuator/health")
+        return http.authorizeHttpRequests(auth -> auth.requestMatchers(LOGIN, "/actuator/health")
                         .permitAll()
                         // RefundService checks the role again from the database
                         .requestMatchers(HttpMethod.POST, "/api/v1/refunds/*/approve", "/api/v1/refunds/*/deny")
                         .hasRole("MANAGER")
                         .anyRequest()
                         .authenticated())
-                .formLogin(form -> form.loginProcessingUrl("/api/v1/auth/login")
+                .addFilterBefore(loginThrottle(), UsernamePasswordAuthenticationFilter.class)
+                .formLogin(form -> form.loginProcessingUrl(LOGIN)
                         .successHandler((req, res, auth) -> {
-                            loginFailures.reset(auth.getName());
+                            userFailures.reset(key(req));
                             res.setStatus(HttpServletResponse.SC_NO_CONTENT);
                         })
                         .failureHandler((req, res, ex) -> {
-                            if (ex instanceof LockedException) {
-                                json(res, 423, "locked", "Too many failed attempts. Try again in 15 minutes.");
-                                return;
-                            }
-                            String username = req.getParameter("username");
-                            if (username != null) {
-                                loginFailures.hit(username);
-                            }
+                            userFailures.hit(key(req));
+                            ipFailures.hit(req.getRemoteAddr());
                             json(res, 401, "bad_credentials", "Wrong username or password.");
                         }))
                 .logout(logout -> logout.logoutUrl("/api/v1/auth/logout")
@@ -76,6 +72,32 @@ public class SecurityConfig {
                         .accessDeniedHandler((req, res, ex) -> json(res, 403, "forbidden", "You can't do that.")))
                 .csrf(csrf -> csrf.spa())
                 .build();
+    }
+
+    /**
+     * Blocks a login before the password is checked, so a blocked caller costs no bcrypt work and gets the same answer
+     * whether the username exists or not.
+     */
+    private Filter loginThrottle() {
+        return (request, response, chain) -> {
+            var req = (HttpServletRequest) request;
+            var res = (HttpServletResponse) response;
+            if ("POST".equals(req.getMethod()) && (req.getContextPath() + LOGIN).equals(req.getRequestURI())) {
+                if (ipFailures.count(req.getRemoteAddr()) >= MAX_IP_FAILURES) {
+                    json(res, 429, "too_many_requests", "Too many failed logins from your network. Try again later.");
+                    return;
+                }
+                if (userFailures.count(key(req)) >= MAX_LOGIN_FAILURES) {
+                    json(res, 423, "locked", "Too many failed attempts. Try again in 15 minutes.");
+                    return;
+                }
+            }
+            chain.doFilter(request, response);
+        };
+    }
+
+    private static String key(HttpServletRequest req) {
+        return req.getParameter("username") + "|" + req.getRemoteAddr();
     }
 
     private static void json(HttpServletResponse res, int status, String error, String message) throws IOException {
