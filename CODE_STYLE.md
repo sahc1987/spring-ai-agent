@@ -4,7 +4,7 @@ Status: Complete
 
 ## Language and strictness
 
-- **Backend:** Java 21. Use records for DTOs and tool results, `var` only when the type is obvious, no Lombok. Compiler flags `-Xlint:all -Werror` in the Maven compiler plugin.
+- **Backend:** Java 25. Use records for DTOs and tool results, `var` only when the type is obvious, no Lombok. Compiler flags `-Xlint:all -Werror` in the Maven compiler plugin.
 - **Frontend:** TypeScript `strict: true` plus `noUncheckedIndexedAccess`; no `any` (use `unknown` and narrow).
 - Code, identifiers, comments, commits and docs in English. UI strings live in the i18n files.
 

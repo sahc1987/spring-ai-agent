@@ -50,7 +50,7 @@ Customers never talk to the agent directly.
 ## Constraints
 
 - **Platform:** REST API plus a React web chat, desktop browser first.
-- **Stack:** Java 21, Spring Boot 4.2, Spring AI 2.1.0, PostgreSQL with pgvector; React + TypeScript frontend.
+- **Stack:** Java 25, Spring Boot 4.2, Spring AI 2.1.0, PostgreSQL with pgvector; React + TypeScript frontend.
 - **LLM:** Anthropic Claude Haiku for chat, Ollama (local) for embeddings.
 - **Deadline:** MVP in 2 weeks, starting 2026-12-11.
 - **Budget:** API spend at most $10 per month.
