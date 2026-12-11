@@ -26,7 +26,7 @@ Customers never talk to the agent directly.
 ## MVP features (prioritized)
 
 1. **Order lookup and late orders.** Tools `getOrderStatus` and `listLateOrders` over the orders table, with session memory so follow-up questions work.
-2. **Refund with approval.** Tool `requestRefund` marked `requiresConfirmation`: the employee confirms the details in chat and a pending refund is created. Only a manager can approve or deny it, from the approvals screen.
+2. **Refund with approval.** Tool `requestRefund` only proposes a refund; the employee confirms the details on a card in the app (`POST /api/v1/refunds/confirm`) and a pending refund is created. Only a manager can approve or deny it, from the approvals screen.
 3. **Policy Q&A (RAG).** Answers from store policy documents stored in pgvector.
 4. **Web chat (React).** Login, chat box, session list, and an approve/deny card for pending refunds.
 
@@ -62,7 +62,7 @@ Customers never talk to the agent directly.
 | Risk | Mitigation |
 | --- | --- |
 | The model calls the wrong tool or invents order data | Strict tool descriptions, system prompt forbids invented numbers, eval set run before each merge |
-| A refund runs without approval | `requiresConfirmation` plus a role check inside the tool; test that proves it |
+| A refund runs without approval | No tool can create or decide a refund: the person confirms over REST, and the service checks the manager role from the database; tests prove it |
 | Prompt injection through policy documents | Treat retrieved text as data; refund tool is never callable without approval |
 | API cost goes over budget | Haiku model, `max-tokens` cap, per-user rate limit |
 | Spring AI 2.1 APIs change or have gaps (new session memory) | Pin versions; check the v2.1.0 source when docs are unclear |

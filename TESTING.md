@@ -39,7 +39,7 @@ No numeric target. The list above is the bar: a PR that touches one of those are
 
 ## Test data and fixtures
 
-- Integration tests: Flyway migrations plus a small test seed (`src/test/resources/db/test-seed.sql`: 2 users, 10 orders with known statuses and dates, 2 refunds). The demo seed is not used in tests.
+- Integration tests: Flyway migrations (V1 adds the 2 demo users) plus a few rows each test class inserts itself, with known statuses and dates. The demo seed is not used in tests.
 - Fixed `Clock` at 2026-12-15T12:00:00Z so "late" is stable.
 - Builders for test objects (`OrderFixtures.lateOrder()`), not shared mutable state.
 - Frontend: MSW handlers in `src/test/handlers.ts` with typed fixtures.

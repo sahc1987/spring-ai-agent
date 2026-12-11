@@ -23,7 +23,7 @@ Spring `JdbcClient` with plain SQL for app tables; rows map straight to records 
 
 A late order is one where `status` is not `DELIVERED` or `CANCELLED` and `expected_delivery_date < current_date`. It is computed in the query, not stored.
 
-Refund flow in data terms: the employee confirms the refund details in chat (tool `requestRefund`, `requiresConfirmation`), which inserts a `PENDING` refund and a `REQUESTED` event. A manager approves or denies it from the approvals screen through a plain REST call, which updates the refund and adds an event. No money moves.
+Refund flow in data terms: the tool `requestRefund` only checks the refund and keeps a proposal in memory (nothing is written). The employee confirms it with `POST /api/v1/refunds/confirm`, which inserts a `PENDING` refund and a `REQUESTED` event. A manager approves or denies it from the approvals screen through a plain REST call, which updates the refund and adds an event. No money moves.
 
 ## Relationships
 
@@ -44,7 +44,7 @@ erDiagram
 - `refunds (status, created_at desc)` index for the pending-approvals list.
 - `refunds.order_id`, `refund_events.refund_id` FK indexes.
 - Check constraints: `amount_cents > 0`; `amount_cents <= orders.total_cents` enforced in the service (cross-table), plus a partial unique index so one order has at most one `PENDING` refund: `unique (order_id) where status = 'PENDING'`.
-- `decided_by` and `decided_at` required when status is `APPROVED` or `DENIED` (check constraint).
+- `decided_by` and `decided_at` set exactly when status is `APPROVED` or `DENIED`, and `decided_by <> requested_by` (check constraints).
 - pgvector index: HNSW with cosine distance (Spring AI default).
 
 ## Migrations strategy
@@ -58,7 +58,7 @@ erDiagram
 - Flyway repeatable migration `db/seed/R__seed_demo.sql`, kept out of `db/migration` so tests never load it. It re-runs on every start (a `${flyway:timestamp}` placeholder changes its checksum), so dates stay relative to today. It runs in every profile for now; move it to `dev`/`demo` only when a real environment exists:
   - 2 users: `employee` (EMPLOYEE) and `manager` (MANAGER), demo passwords documented in the README.
   - About 200 fictional orders across all statuses, about 25 of them late.
-  - 3 refunds in different states.
+  - 3 refunds in different states (inserted only when the table is empty, so refunds made in the demo survive restarts).
 - Policy documents in `docs/policies/*.md` (refunds, damaged packages, shipping delays, returns) ingested into `vector_store` at startup when their content hash changed.
 
 ## Soft delete / audit trail

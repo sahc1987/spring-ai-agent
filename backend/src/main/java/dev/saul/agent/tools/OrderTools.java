@@ -29,13 +29,19 @@ public class OrderTools {
             and whether it is late. Use it whenever the user asks about a specific order.""")
     public OrderStatusView getOrderStatus(
             @ToolParam(description = "The order number, for example ORD-1042") String orderNumber) {
-        String number = orderNumber == null ? "" : orderNumber.strip().toUpperCase(Locale.ROOT);
+        String number = orderNumber(orderNumber);
+        return orders.findByOrderNumber(number)
+                .orElseThrow(() -> new IllegalArgumentException("Order " + number + " not found."));
+    }
+
+    /** Normalizes and checks an order number from the model, before any query runs. */
+    static String orderNumber(String raw) {
+        String number = raw == null ? "" : raw.strip().toUpperCase(Locale.ROOT);
         if (!ORDER_NUMBER.matcher(number).matches()) {
             throw new IllegalArgumentException(
                     "Order numbers look like ORD-1042. Ask the user for the correct order number.");
         }
-        return orders.findByOrderNumber(number)
-                .orElseThrow(() -> new IllegalArgumentException("Order " + number + " not found."));
+        return number;
     }
 
     @Tool(description = """

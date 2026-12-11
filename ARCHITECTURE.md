@@ -32,7 +32,7 @@ spring-ai-agent/
 │       ├── chat/         chat controller, session handling, request/response records
 │       ├── tools/        @Tool classes (OrderTools, RefundTools)
 │       ├── order/        orders feature: service (JdbcClient + SQL) and records
-│       ├── refund/       refunds feature: approvals controller, service, repository, entities
+│       ├── refund/       refunds feature: controller (confirm, pending, approve/deny) and service (JdbcClient + SQL)
 │       ├── rag/          policy ingestion
 │       ├── user/         users, roles, auth
 │       └── common/       error handling, rate limiting, logging
@@ -104,7 +104,7 @@ flowchart LR
 | --- | --- |
 | Spring AI 2.1.0 on Boot 4.2 | Latest stable line; session memory and tool confirmation only exist in 2.1 |
 | Session memory, not `ChatMemory` | `ChatMemory` is deprecated in 2.1 and its JDBC store drops tool calls |
-| Refund approval via `requiresConfirmation` | Built-in pause/resume, no state held while waiting |
+| Refunds: the tool only proposes, a REST call confirms | Spring AI 2.1's `requiresConfirmation` pauses a tool call, but `ChatClient` can't resume it, and the paused tool call left in session memory breaks the next Anthropic request. So `requestRefund` validates and keeps a proposal in memory (one per user); `POST /api/v1/refunds/confirm` stores it. No tool can create, approve or deny a refund |
 | One Postgres for data, sessions and vectors | One container, one backup, simpler demo |
 | Same origin (Vite proxy / Nginx) | Cookie login and CSRF work without CORS |
 | Monorepo | One clone and one `docker compose up` for recruiters |

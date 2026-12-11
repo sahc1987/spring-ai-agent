@@ -43,3 +43,27 @@ on conflict (order_number) do update set
     expected_delivery_date = excluded.expected_delivery_date,
     delivered_at = excluded.delivered_at,
     updated_at = now();
+
+-- Demo refunds, one per state, only when there are none yet (refunds made in the demo survive restarts).
+-- ORD-1042 is left free so "refund ORD-1042" can be tried. Every total is at least 15.00, so 10.00 always fits.
+with demo (order_number, status, reason, note) as (
+    values ('ORD-1010', 'PENDING',  'Package arrived damaged', null),
+           ('ORD-1020', 'APPROVED', 'Item missing from the box', 'Confirmed with the carrier'),
+           ('ORD-1030', 'DENIED',   'Customer changed their mind', 'Outside the return window')
+), people as (
+    select (select id from users where username = 'employee') as employee,
+           (select id from users where username = 'manager') as manager
+), inserted as (
+    insert into refunds (order_id, amount_cents, reason, status, requested_by, decided_by, decision_note, decided_at)
+    select o.id, 1000, d.reason, d.status, p.employee,
+           case when d.status = 'PENDING' then null else p.manager end,
+           d.note,
+           case when d.status = 'PENDING' then null else now() end
+    from demo d join orders o using (order_number) cross join people p
+    where not exists (select 1 from refunds)
+    returning id, status, requested_by, decided_by, decision_note
+)
+insert into refund_events (refund_id, event_type, actor_id, note)
+select id, 'REQUESTED', requested_by, null from inserted
+union all
+select id, status, decided_by, decision_note from inserted where status <> 'PENDING';
