@@ -43,7 +43,7 @@ erDiagram
 - `orders (status, expected_delivery_date)` index for the late-orders query.
 - `refunds (status, created_at desc)` index for the pending-approvals list.
 - `refunds.order_id`, `refund_events.refund_id` FK indexes.
-- Check constraints: `amount_cents > 0`; `amount_cents <= orders.total_cents` enforced in the service (cross-table), plus a partial unique index so one order has at most one `PENDING` refund: `unique (order_id) where status = 'PENDING'`.
+- Check constraints: `amount_cents > 0`; the order total minus already approved refunds caps each new refund, enforced in the service (cross-table), plus a partial unique index so one order has at most one `PENDING` refund: `unique (order_id) where status = 'PENDING'`.
 - `decided_by` and `decided_at` set exactly when status is `APPROVED` or `DENIED`, and `decided_by <> requested_by` (check constraints).
 - pgvector index: HNSW with cosine distance (Spring AI default).
 

@@ -47,7 +47,7 @@ It's a portfolio project built from the guide *Build an AI Agent with Java and S
 | 📦 **Order lookup** | "Where is ORD-1042?" gives the status, carrier, expected delivery date, delivery date and whether the order is late. |
 | ⏰ **Late orders** | "Which orders are late?" gives the total number of late orders and the most recent ones first (up to 50). |
 | 💸 **Refunds** | "Refund ORD-1042, it arrived damaged" makes the agent propose a refund (full total, or an amount you give). You confirm it in the app, and a manager approves or denies it with an optional note. Every step is logged. No money moves; refunds are records. |
-| 🔐 **Sign-in** | Session login with CSRF protection, an account lockout after 5 wrong passwords, and per-user message limits. |
+| 🔐 **Sign-in** | Session login with CSRF protection, a lockout after repeated wrong passwords, and per-user message limits. |
 
 Example answers from the real model, using the demo data:
 
@@ -136,7 +136,7 @@ sequenceDiagram
     actor G as Manager
     E->>M: "Refund ORD-1042, it arrived damaged"
     M->>R: requestRefund(ORD-1042, reason) as the logged-in user
-    R->>R: Order exists? Amount > 0 and ≤ total? No pending refund?
+    R->>R: Order exists? No pending refund? Amount > 0 and ≤ what's left?
     R-->>M: Proposal (nothing stored yet)
     M-->>E: "Please confirm it in the app" + proposal card
     E->>R: POST /refunds/confirm { proposalId }
@@ -199,7 +199,8 @@ flowchart TB
 | 🔑 Passwords | Stored only as bcrypt hashes (strength 12), never returned by the API |
 | 🍪 Sign-in | Server session in an HTTP-only cookie; 30 minutes idle timeout; logout invalidates it |
 | 🛡️ CSRF | Every POST needs the `X-XSRF-TOKEN` header matching the `XSRF-TOKEN` cookie |
-| 🚦 Lockout | 5 wrong passwords lock that username for 15 minutes (423 `locked`) |
+| 🚦 Lockout | 5 wrong passwords for one username from one IP lock that pair for 15 minutes (423). 20 from one IP block the IP (429). Checked before the password, so it costs no bcrypt work, reveals nothing about which usernames exist, and nobody can lock someone else out from another machine |
+| 🗄️ Database | Published on `127.0.0.1` only, never to the network |
 | ⏱️ Message limits | 20 chat messages per minute and 200 per day per user (429) |
 | 🧠 Chat privacy | Session ids are built on the server from the logged-in user, so one user can't read another's history |
 | 🧰 Tool inputs | Order numbers must match `ORD-` plus 4 to 6 digits, `limit` must be 1 to 50, refund amounts have at most 2 decimals and reasons at most 500 characters, all checked before any query runs |
@@ -279,8 +280,9 @@ cd backend
 | Test | Covers |
 | --- | --- |
 | `ChatControllerTest` | Anonymous calls rejected (401), missing CSRF token rejected, invalid `conversationId` (400), the 21st message in a minute (429 with the standard error body), the agent's answer and the open refund proposal returned, the user passed to tools |
-| `RefundServiceTest` | On real PostgreSQL: nothing stored until confirmed; amount > 0 and ≤ total; one pending refund per order; only your own latest proposal can be confirmed; employees can't decide; managers can't decide their own; approve and deny write events; employees see only their own pending refunds |
-| `RefundControllerTest` | Anonymous calls rejected; employees get 403 on approve and deny before the service runs; managers reach the service as themselves; confirm needs a proposal id |
+| `RefundServiceTest` | On real PostgreSQL: nothing stored until confirmed; amount > 0 and ≤ what's left after approved refunds (no refunding twice); one pending refund per order; only your own latest proposal can be confirmed; employees can't decide; managers can't decide their own; approve and deny write events; employees see only their own pending refunds |
+| `RefundControllerTest` | Anonymous calls rejected; employees get 403 on approve and deny before the service runs; managers reach the service as themselves; confirm needs a proposal id; bad ids, unknown paths and wrong methods get 400, 404 and 405 in the standard error shape, not 500 |
+| `LoginThrottleTest` | 5 failures lock a username from that IP only (423), even a made-up username; 20 failures block the IP (429); other IPs are unaffected |
 | `RefundToolsTest` | The user comes from the tool context; amounts become cents; bad order numbers, 3 decimals, empty or long reasons rejected before the service runs; service errors become plain messages for the model |
 | `FixedWindowCounterTest` | Counts per user within the window and resets after it expires |
 | `OrderServiceTest` | Runs every migration on a real PostgreSQL (Testcontainers) with a fixed clock: the late rule (due today is not late, delivered and cancelled are never late), the order view, not found, late list order and total |

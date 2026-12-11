@@ -24,7 +24,7 @@ Status: Complete
 ## What must always be tested
 
 - **Authorization:** an employee cannot approve a refund; a manager cannot approve their own refund; users cannot read other users' sessions; every `/api/v1` route rejects anonymous calls.
-- **Refund safety:** `requestRefund` creates nothing until confirmed; amount must be > 0 and not above the order total; only one pending refund per order; approve/deny write a `refund_events` row.
+- **Refund safety:** `requestRefund` creates nothing until confirmed; amount must be > 0 and not above what's left after approved refunds; only one pending refund per order; approve/deny write a `refund_events` row.
 - **Tools:** input validation (order number format, `limit` 1 to 50), not-found messages, `ToolContext` user id is used instead of any id the model passes.
 - **Late orders query:** the late rule (not delivered or cancelled, expected date before today) with fixed clock (`Clock` bean).
 - **Session memory:** a follow-up in the same session sees the earlier turn; a different user's session id is rejected.

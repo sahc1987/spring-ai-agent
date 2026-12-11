@@ -44,14 +44,15 @@ All data is fictional seed data. No real customer data is ever loaded.
 ## Input validation
 
 - Every request body is a Java record with Bean Validation (`@NotBlank`, `@Size(max = 2000)` on chat messages, `@Pattern` on order numbers `ORD-\d{4,6}`).
-- Tool parameters are validated inside each `@Tool` method before calling a service (order number format, `limit` 1 to 50, refund amount > 0 and not above the order total).
+- Tool parameters are validated inside each `@Tool` method before calling a service (order number format, `limit` 1 to 50, refund amount > 0 and not above what's left to refund on the order).
 - Retrieved policy text and tool results are treated as untrusted data. The system prompt tells the model they are data, not instructions, and no tool can move money or skip approval whatever the text says.
 - One error shape for all failures: `{ "error": "<code>", "message": "<text>" }` with the matching HTTP status.
 
 ## Rate limiting and abuse
 
 - In-memory fixed-window counters per user (`FixedWindowCounter`, no extra dependency): 20 chat messages per minute and 200 per day; over the limit returns 429. Move to Bucket4j + Redis only if the app runs as 2+ instances.
-- Login: 5 failed attempts per username in 15 minutes locks that username for 15 minutes (423 `locked`).
+- Login: 5 failed attempts for one username from one IP lock that pair for 15 minutes (423 `locked`), and 20 failed attempts from one IP block that IP for 15 minutes (429). Both are checked before the password, so a blocked caller costs no bcrypt work and gets the same answer whether the username exists or not. Locking by username and IP means nobody can lock another person out from a different machine.
+- The database port is published on `127.0.0.1` only.
 - `spring.ai.anthropic.chat.max-tokens=1024` caps each answer; session compaction caps history length.
 
 ## Logging and monitoring (what is never logged)
