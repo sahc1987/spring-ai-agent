@@ -69,6 +69,25 @@ class ChatControllerTest {
     }
 
     @Test
+    @WithMockUser(username = "rate-limited", roles = "EMPLOYEE") // own user: counters outlive a single test
+    void rejectsThe21stMessageInAMinute() throws Exception {
+        for (int i = 0; i < ChatController.PER_MINUTE; i++) {
+            mvc.perform(post("/api/v1/chat")
+                            .with(csrf())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(VALID))
+                    .andExpect(status().isOk());
+        }
+        mvc.perform(post("/api/v1/chat")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.error").value("too_many_requests"))
+                .andExpect(jsonPath("$.message").value("Message limit reached. Try again later."));
+    }
+
+    @Test
     @WithMockUser(username = "employee", roles = "EMPLOYEE")
     void returnsTheAgentAnswer() throws Exception {
         when(agent.prompt()
