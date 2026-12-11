@@ -30,7 +30,8 @@ backend/src/main/java/dev/saul/agent/
   tools/    OrderTools, RefundTools              order/   orders feature
   refund/   refunds + approvals                  rag/     policy ingestion
   user/     users, roles, auth                   common/  errors, rate limits, logging
-backend/src/main/resources/db/migration/        Flyway migrations + R__seed_demo.sql
+backend/src/main/resources/db/migration/        Flyway migrations
+backend/src/main/resources/db/seed/             R__seed_demo.sql (demo data, not used in tests)
 frontend/src/features/{chat,approvals,auth}/    feature UI
 frontend/src/components/  frontend/src/lib/  frontend/src/i18n/  frontend/src/styles/
 docs/policies/   policy markdown for RAG         eval/    eval questions

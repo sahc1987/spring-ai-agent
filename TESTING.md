@@ -29,7 +29,7 @@ Status: Complete
 - **Late orders query:** the late rule (not delivered or cancelled, expected date before today) with fixed clock (`Clock` bean).
 - **Session memory:** a follow-up in the same session sees the earlier turn; a different user's session id is rejected.
 - **Rate limits:** the 21st message in a minute returns 429 with the standard error body.
-- **Migrations:** Flyway runs clean on an empty database; JPA `validate` passes.
+- **Migrations:** Flyway runs clean on an empty database (integration tests run every migration in `db/migration`).
 - **Frontend:** login errors, chat send/retry, ConfirmCard confirm/cancel, ApprovalsTable approve/deny, language and theme toggles, no axe violations.
 - **E2E flows:** (1) employee logs in, asks about an order, asks a follow-up; (2) employee requests and confirms a refund; (3) manager approves it and the status updates.
 

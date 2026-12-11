@@ -31,7 +31,7 @@ spring-ai-agent/
 │       ├── config/       ChatClient, security, AI config
 │       ├── chat/         chat controller, session handling, request/response records
 │       ├── tools/        @Tool classes (OrderTools, RefundTools)
-│       ├── order/        orders feature: controller, service, repository, entity, records
+│       ├── order/        orders feature: service (JdbcClient + SQL) and records
 │       ├── refund/       refunds feature: approvals controller, service, repository, entities
 │       ├── rag/          policy ingestion
 │       ├── user/         users, roles, auth

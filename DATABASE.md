@@ -8,7 +8,7 @@ PostgreSQL 17 with the pgvector extension, image `pgvector/pgvector:pg17`, runni
 
 ## ORM / query layer
 
-Spring Data JPA (Hibernate) for app tables. Spring AI owns its own tables (session memory and `vector_store`) and accesses them through its JDBC repositories. No JPA entities map Spring AI tables.
+Spring `JdbcClient` with plain SQL for app tables; rows map straight to records (no entities, no JPA). It already comes with the Flyway starter, so there is no ORM dependency. Spring AI owns its own tables (session memory and `vector_store`) and accesses them through its JDBC repositories.
 
 ## Entities with key fields
 
@@ -51,11 +51,11 @@ erDiagram
 
 - Flyway, SQL files in `backend/src/main/resources/db/migration`, named `V1__create_users.sql`, `V2__create_orders.sql`, and so on. Never edit an applied migration; add a new one.
 - Spring AI tables: `spring.ai.session.repository.jdbc.initialize-schema=always` and `spring.ai.vectorstore.pgvector.initialize-schema=true` in `dev` and `demo` profiles only.
-- `spring.jpa.hibernate.ddl-auto=validate` so JPA never changes the schema.
+- Only Flyway changes the schema; nothing generates DDL from code.
 
 ## Seed data
 
-- Flyway repeatable migration `R__seed_demo.sql`, `dev` and `demo` profiles only:
+- Flyway repeatable migration `db/seed/R__seed_demo.sql`, kept out of `db/migration` so tests never load it. It re-runs on every start (a `${flyway:timestamp}` placeholder changes its checksum), so dates stay relative to today. It runs in every profile for now; move it to `dev`/`demo` only when a real environment exists:
   - 2 users: `employee` (EMPLOYEE) and `manager` (MANAGER), demo passwords documented in the README.
   - About 200 fictional orders across all statuses, about 25 of them late.
   - 3 refunds in different states.
