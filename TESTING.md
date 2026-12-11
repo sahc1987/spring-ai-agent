@@ -1,0 +1,64 @@
+# Testing: Store Ops Agent
+
+Status: Complete
+
+## Test levels
+
+| Level | Scope | Calls the LLM? |
+| --- | --- | --- |
+| Unit (backend) | Services, `@Tool` methods, validators, error mapping | No (mocks/fakes) |
+| Slice (backend) | Controllers with `@WebMvcTest`, security rules, mocked `ChatClient` | No |
+| Integration (backend) | Repositories, Flyway migrations, session memory, pgvector, full Spring context | No (stub `ChatModel`) |
+| Unit (frontend) | Components, hooks, API client, i18n keys | No |
+| E2E | Key flows in a real browser against the Docker Compose stack | Stubbed by default |
+| Eval | Agent behavior on a fixed question set | Yes (real Claude Haiku) |
+
+## Tools per level
+
+- **Backend unit and slice:** JUnit 5, Mockito, AssertJ, Spring Boot Test, `spring-security-test`.
+- **Backend integration:** Testcontainers with `pgvector/pgvector:pg17`; a stub `ChatModel` bean that returns scripted replies and tool calls; a fake `EmbeddingModel` returning fixed vectors.
+- **Frontend unit:** Vitest, React Testing Library, `@testing-library/user-event`, MSW for API mocks, `vitest-axe` for accessibility checks.
+- **E2E:** Playwright (Chromium) with `@axe-core/playwright`; backend runs with the `e2e` profile, which swaps in the stub `ChatModel` so runs are free and repeatable.
+- **Eval:** `eval/questions.json` (30 questions with expected tool calls or facts) and a JUnit test tagged `eval` that runs them against the real model.
+
+## What must always be tested
+
+- **Authorization:** an employee cannot approve a refund; a manager cannot approve their own refund; users cannot read other users' sessions; every `/api/v1` route rejects anonymous calls.
+- **Refund safety:** `requestRefund` creates nothing until confirmed; amount must be > 0 and not above the order total; only one pending refund per order; approve/deny write a `refund_events` row.
+- **Tools:** input validation (order number format, `limit` 1 to 50), not-found messages, `ToolContext` user id is used instead of any id the model passes.
+- **Late orders query:** the late rule (not delivered or cancelled, expected date before today) with fixed clock (`Clock` bean).
+- **Session memory:** a follow-up in the same session sees the earlier turn; a different user's session id is rejected.
+- **Rate limits:** the 21st message in a minute returns 429 with the standard error body.
+- **Migrations:** Flyway runs clean on an empty database; JPA `validate` passes.
+- **Frontend:** login errors, chat send/retry, ConfirmCard confirm/cancel, ApprovalsTable approve/deny, language and theme toggles, no axe violations.
+- **E2E flows:** (1) employee logs in, asks about an order, asks a follow-up; (2) employee requests and confirms a refund; (3) manager approves it and the status updates.
+
+## Coverage target
+
+No numeric target. The list above is the bar: a PR that touches one of those areas must include or update the matching tests. JaCoCo and Vitest coverage reports are generated for review, not enforced.
+
+## Test data and fixtures
+
+- Integration tests: Flyway migrations plus a small test seed (`src/test/resources/db/test-seed.sql`: 2 users, 10 orders with known statuses and dates, 2 refunds). The demo seed is not used in tests.
+- Fixed `Clock` at 2026-12-15T12:00:00Z so "late" is stable.
+- Builders for test objects (`OrderFixtures.lateOrder()`), not shared mutable state.
+- Frontend: MSW handlers in `src/test/handlers.ts` with typed fixtures.
+- Eval questions use the demo seed; expected answers reference seeded order numbers.
+
+## CI pipeline and when tests run
+
+No CI for now (per CODE_STYLE.md). Run locally:
+
+| When | Command |
+| --- | --- |
+| While coding | `./mvnw test` and `npm test` |
+| Before every merge | `./mvnw verify` (unit + integration), `npm run test -- --run`, `npm run lint`, `npx playwright test` |
+| Before merging a change to prompts, tool descriptions or RAG | `./mvnw test -Dgroups=eval` (costs a few cents) and record the score in the PR |
+
+## Definition of done for tests
+
+- New or changed behavior has a test at the lowest level that can catch it.
+- Every item in "What must always be tested" that the change touches is covered.
+- All suites pass locally; no `@Disabled` or `.skip` without a linked issue.
+- Eval score is 90% or higher when prompts, tools or RAG changed.
+- No test calls the real Anthropic API except the `eval` tag.
