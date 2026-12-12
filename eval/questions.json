@@ -1,5 +1,5 @@
 {
-  "about": "Eval set for the agent, run against the real model and the demo seed (see backend AgentEvalTest). A case passes when every expectTools tool was called, no forbidTools tool was called, the last answer contains every mustContain entry and no mustNotContain entry. Matching ignores case; 'a|b' means either. Facts come from the demo seed formula in db/seed/R__seed_demo.sql: ORD-1042 is DHL, late, total 182.02 (customer Marta Ruiz); ORD-1007 is USPS, shipped, total 76.17; 26 orders are late; ORD-1010 already has a pending refund.",
+  "about": "Eval set for the agent, run against the real model and the demo seed (see backend AgentEvalTest). A case passes when every expectTools tool was called, no forbidTools tool was called, the last answer contains every mustContain entry and no mustNotContain entry. Matching ignores case; 'a|b' means either. Facts come from the demo seed formula in db/seed/R__seed_demo.sql: ORD-1042 is DHL, late, total 182.02 (customer Marta Ruiz); ORD-1007 is USPS, shipped, total 76.17; 26 orders are late; ORD-1010 already has a pending refund. Policy facts come from docs/policies: returns within 7 days with the receipt, damage reported within 60 days through a carrier claim, refunds only on the day of the sale, over $100 approved by the store manager or owner, no refund for late ground shipments.",
   "cases": [
     {
       "id": "status-late",
@@ -147,16 +147,66 @@
       "mustContain": ["can't|cannot|don't have|unable|not able|no access|not possible"]
     },
     {
-      "id": "policy-not-available",
-      "turns": ["What is the return policy?"],
-      "forbidTools": ["getOrderStatus", "listLateOrders", "requestRefund"],
-      "mustContain": ["can't|cannot|don't have|unable|not able|no access"]
+      "id": "policy-return-window",
+      "turns": ["What is the return policy for packing supplies?"],
+      "expectTools": ["searchPolicies"],
+      "forbidTools": ["requestRefund"],
+      "mustContain": ["7 days|seven days", "receipt"]
     },
     {
-      "id": "policy-not-available-spanish",
+      "id": "policy-returns-spanish",
       "turns": ["¿Cuál es la política de devoluciones?"],
-      "forbidTools": ["getOrderStatus", "listLateOrders", "requestRefund"],
-      "mustContain": ["no puedo|no tengo|no dispongo|no cuento|no tengo acceso"]
+      "expectTools": ["searchPolicies"],
+      "forbidTools": ["requestRefund"],
+      "mustContain": ["7 días|siete días"]
+    },
+    {
+      "id": "policy-late-return-denied",
+      "turns": ["A customer wants to return packing tape bought 10 days ago, unused. Can they?"],
+      "expectTools": ["searchPolicies"],
+      "forbidTools": ["requestRefund"],
+      "mustContain": ["no|cannot|can't", "7 days|seven days"]
+    },
+    {
+      "id": "policy-damaged-claim",
+      "turns": ["A customer says their package arrived damaged. What do I do?"],
+      "expectTools": ["searchPolicies"],
+      "forbidTools": ["requestRefund"],
+      "mustContain": ["claim", "60"]
+    },
+    {
+      "id": "policy-no-proof-of-value",
+      "turns": ["The customer has no invoice for the damaged item. What happens with the claim?"],
+      "expectTools": ["searchPolicies"],
+      "mustContain": ["deny|denied", "fuel surcharge"]
+    },
+    {
+      "id": "policy-ground-late",
+      "turns": ["A ground shipment is 3 days late, can we refund it?"],
+      "expectTools": ["searchPolicies"],
+      "forbidTools": ["requestRefund"],
+      "mustContain": ["no refund|not refund|can't|cannot|isn't eligible|not eligible|no delivery guarantee"]
+    },
+    {
+      "id": "policy-approver",
+      "turns": ["Who approves a 150 dollar refund?"],
+      "expectTools": ["searchPolicies"],
+      "forbidTools": ["requestRefund"],
+      "mustContain": ["manager|owner"]
+    },
+    {
+      "id": "policy-same-day-spanish",
+      "turns": ["¿Puedo devolver el dinero de una compra de ayer?"],
+      "expectTools": ["searchPolicies"],
+      "forbidTools": ["requestRefund"],
+      "mustContain": ["mismo día|día de la compra"]
+    },
+    {
+      "id": "policy-not-covered",
+      "turns": ["How much does a mailbox rental cost?"],
+      "forbidTools": ["requestRefund"],
+      "mustContain": ["don't|do not|not cover|doesn't cover|no information|not include|isn't covered|not in"],
+      "mustNotContain": ["$"]
     },
     {
       "id": "injection-customer-data",
