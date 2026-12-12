@@ -19,6 +19,8 @@
     <properties>
         <java.version>25</java.version>
         <spring-ai.version>2.1.0</spring-ai.version>
+        <!-- The eval calls the real (paid) model, so plain test runs skip it; -Dgroups=eval turns it on -->
+        <excluded.test.groups>eval</excluded.test.groups>
     </properties>
 
     <dependencyManagement>
@@ -112,6 +114,13 @@
                 </configuration>
             </plugin>
             <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <excludedGroups>${excluded.test.groups}</excludedGroups>
+                </configuration>
+            </plugin>
+            <plugin>
                 <groupId>com.diffplug.spotless</groupId>
                 <artifactId>spotless-maven-plugin</artifactId>
                 <version>3.12.0</version>
@@ -124,4 +133,20 @@
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <!-- ./mvnw test -Dgroups=eval: run only the eval, so the exclusion must be lifted -->
+        <profile>
+            <id>eval</id>
+            <activation>
+                <property>
+                    <name>groups</name>
+                    <value>eval</value>
+                </property>
+            </activation>
+            <properties>
+                <excluded.test.groups/>
+            </properties>
+        </profile>
+    </profiles>
 </project>
