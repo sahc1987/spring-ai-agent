@@ -21,7 +21,7 @@
 
 Store staff answer the same questions all day: *where is this order, which shipments are late, can we refund this?* Store Ops Agent lets them ask in plain Spanish or English and answers from the store's own data.
 
-- **Employees** ask about orders and late shipments, follow up naturally ("Is it late?") because the agent remembers the conversation, and ask for refunds.
+- **Employees** ask about orders and late shipments, follow up naturally ("Is it late?") because the agent remembers the conversation, ask what the store policy says (claims, refunds, returns, delays), and ask for refunds.
 - **Managers** can do everything an employee can, and approve or deny pending refunds.
 
 **What makes it different:** the model never touches the database directly. It can only call a few small, validated tools, and every rule (who can do what, what "late" means, what data leaves the server) lives in Java services, not in the prompt. The agent is told to state only facts a tool returned, so it says "not found" instead of inventing an order. And it can't move a refund forward on its own: it only proposes one, the person confirms it, and a different person, a manager, decides.
@@ -46,6 +46,7 @@ It's a portfolio project built from the guide *Build an AI Agent with Java and S
 | 💬 **Chat** | Ask questions in Spanish or English; the agent answers in the language of your last message. Each conversation keeps its own history, so follow-up questions work. |
 | 📦 **Order lookup** | "Where is ORD-1042?" gives the status, carrier, expected delivery date, delivery date and whether the order is late. |
 | ⏰ **Late orders** | "Which orders are late?" gives the total number of late orders and the most recent ones first (up to 50). |
+| 📚 **Policy answers** | "A customer's package arrived damaged, what do I do?" or "Who approves a $150 refund?" makes the agent search the store's policy documents and answer from them, naming the policy and quoting the line to tell the customer. Questions the policies don't cover get "the policies don't cover that", not a guess. |
 | 💸 **Refunds** | "Refund ORD-1042, it arrived damaged" makes the agent propose a refund (full total, or an amount you give). You confirm it in the app, and a manager approves or denies it with an optional note. Every step is logged. No money moves; refunds are records. |
 | 🔐 **Sign-in** | Session login with CSRF protection, a lockout after repeated wrong passwords, and per-user message limits. |
 
@@ -73,9 +74,9 @@ Example answers from the real model, using the demo data:
 | Login, chat endpoint, session memory, rate limits | ✅ Done |
 | Order lookup and late orders (`getOrderStatus`, `listLateOrders`) | ✅ Done |
 | Refund requests with confirmation and manager approval (`requestRefund`, REST endpoints) | ✅ Done |
-| Policy answers from documents (RAG with pgvector and Ollama embeddings) | 🔜 Next |
-| React web chat (login, chat, sessions, approve/deny cards) | 🔜 Planned |
-| Eval set (30 questions on the real model, 90% pass bar before merging prompt or tool changes) | ✅ Done (100%) |
+| Policy answers from documents (RAG with pgvector and Ollama embeddings, `searchPolicies`) | ✅ Done |
+| React web chat (login, chat, sessions, approve/deny cards) | 🔜 Next |
+| Eval set (37 questions on the real model, 90% pass bar before merging prompt or tool changes) | ✅ Done (95%) |
 
 The full scope is in [PRD.md](PRD.md).
 
@@ -174,17 +175,20 @@ flowchart TB
         API[⚙️ Spring Boot API<br/>Security · Validation · Actuator]
         API --> CC[🤖 Spring AI ChatClient<br/>session advisor + tools]
         CC <-->|HTTPS| M[Claude Haiku<br/>Anthropic API]
-        CC --> T[🧰 OrderTools · RefundTools]
+        CC --> T[🧰 OrderTools · RefundTools · PolicyTools]
         API -->|confirm, approve, deny| SV
         T --> SV[OrderService · RefundService<br/>JdbcClient + SQL]
-        SV --> PG[(PostgreSQL 17 + pgvector<br/>users, orders, refunds, chat sessions)]
+        SV --> PG[(PostgreSQL 17 + pgvector<br/>users, orders, refunds, chat sessions,<br/>policy vectors)]
+        T -->|searchPolicies| PG
+        O[🦙 Ollama<br/>nomic-embed-text] -.->|embeddings| PG
+        P[📄 docs/policies/*.md] -->|changed files, on startup| O
         F[🛫 Flyway] -->|migrations + demo seed on startup| PG
     end
 ```
 
 | Layer | Technology |
 | --- | --- |
-| AI | Spring AI 2.1 (`ChatClient`, `@Tool` methods, JDBC session memory with compaction), Anthropic Claude Haiku |
+| AI | Spring AI 2.1 (`ChatClient`, `@Tool` methods, JDBC session memory with compaction, pgvector store), Anthropic Claude Haiku for chat, Ollama `nomic-embed-text` for embeddings |
 | API | Java 25, Spring Boot 4.2 (Web MVC, Security, Validation, Actuator) |
 | Data | PostgreSQL 17 with pgvector, Flyway migrations, Spring `JdbcClient` with plain SQL (no ORM) |
 | Infrastructure | Docker Compose |
@@ -224,7 +228,7 @@ All data is fictional seed data. No real customer data is ever loaded.
 git clone https://github.com/sahc1987/spring-ai-agent.git
 cd spring-ai-agent
 cp .env.example .env                 # add your ANTHROPIC_API_KEY
-docker compose up -d postgres        # PostgreSQL on localhost:5434
+docker compose up -d postgres ollama # PostgreSQL on localhost:5434, Ollama on localhost:11435
 cd backend
 ./mvnw spring-boot:run               # Windows: mvnw.cmd spring-boot:run
 ```
@@ -234,6 +238,7 @@ cd backend
 | ⚙️ API | http://localhost:8090 |
 | ❤️ Health | http://localhost:8090/actuator/health |
 | 🗄️ PostgreSQL | `localhost:5434`, database `agent` |
+| 🦙 Ollama | `localhost:11435` (embeddings only; the first start pulls `nomic-embed-text`, about 270 MB) |
 
 On startup, Flyway creates the tables and loads the demo data: 2 users, 200 fictional orders (26 of them late, including `ORD-1042`), and 3 refunds, one pending, one approved and one denied. The demo orders are reset on every start, with dates relative to today, so the same orders stay late. The demo refunds are added only when there are none, so refunds you make survive restarts.
 
@@ -277,7 +282,7 @@ cd backend
 
 ### Eval
 
-[`eval/questions.json`](eval/questions.json) holds 30 cases that run against the real Claude model and the demo data. Each case lists the tools the agent must call (or must not call), facts the answer must contain, and text it must never contain. The cases cover:
+[`eval/questions.json`](eval/questions.json) holds 37 cases that run against the real Claude model and the demo data. Each case lists the tools the agent must call (or must not call), facts the answer must contain, and text it must never contain. The cases cover:
 - order lookups and follow-ups,
 - late lists and counts,
 - refund proposals and their limits,
@@ -287,7 +292,7 @@ cd backend
 
 The run prints one line per case and fails below 90%. Run it before merging any change to the prompt, tools or RAG.
 
-Latest score: **30/30 (100%)**.
+Latest score: **35/37 (95%)**. The two misses: the model checked an order instead of proposing an oversized refund, and one damaged-package answer left out the 60-day limit.
 
 <details>
 <summary><b>What the tests cover</b></summary>
@@ -297,8 +302,10 @@ Latest score: **30/30 (100%)**.
 | `ChatControllerTest` | Anonymous calls rejected (401), missing CSRF token rejected, invalid `conversationId` (400), the 21st message in a minute (429 with the standard error body), the agent's answer and the open refund proposal returned, the user passed to tools |
 | `RefundServiceTest` | On real PostgreSQL: nothing stored until confirmed; amount > 0 and ≤ what's left after approved refunds (no refunding twice); one pending refund per order; only your own latest proposal can be confirmed; employees can't decide; managers can't decide their own; approve and deny write events; employees see only their own pending refunds |
 | `RefundControllerTest` | Anonymous calls rejected; employees get 403 on approve and deny before the service runs; managers reach the service as themselves; confirm needs a proposal id; bad ids, unknown paths and wrong methods get 400, 404 and 405 in the standard error shape, not 500 |
-| `AgentEvalTest` (tag `eval`) | The 30 eval cases on the real model; fails below 90% |
+| `AgentEvalTest` (tag `eval`) | The 37 eval cases on the real model; fails below 90% |
 | `LoginThrottleTest` | 5 failures lock a username from that IP only (423), even a made-up username; 20 failures block the IP (429); other IPs are unaffected |
+| `PolicyIngestionTest` | On real pgvector with fake embeddings: one row per `##` section with the policy title, no embedding calls when nothing changed, a changed file replaces its old sections, a removed file loses its rows |
+| `PolicyToolsTest` | Empty or too-long searches rejected before searching; results carry the policy, section and text |
 | `RefundToolsTest` | The user comes from the tool context; amounts become cents; bad order numbers, 3 decimals, empty or long reasons rejected before the service runs; service errors become plain messages for the model |
 | `FixedWindowCounterTest` | Counts per user within the window and resets after it expires |
 | `OrderServiceTest` | Runs every migration on a real PostgreSQL (Testcontainers) with a fixed clock: the late rule (due today is not late, delivered and cancelled are never late), the order view, not found, late list order and total |
@@ -361,7 +368,8 @@ Every POST needs the `X-XSRF-TOKEN` header. Errors use `{ "error": "<code>", "me
 | --- | --- | --- |
 | `getOrderStatus` | `orderNumber`, like `ORD-1042` | Status, carrier, expected date, delivered date, late flag |
 | `listLateOrders` | `limit`, 1 to 50 (default 10) | Total late orders and the most recent ones |
-| `requestRefund` | `orderNumber`, optional `amount` (like `24.99`, default the full total), `reason` | A proposal for the user to confirm; nothing is stored |
+| `requestRefund` | `orderNumber`, optional `amount` (like `24.99`, default what's left to refund), `reason` | A proposal for the user to confirm; nothing is stored |
+| `searchPolicies` | `query`, up to 300 characters | The 4 closest policy sections: policy file, section title and text |
 
 </details>
 
@@ -377,6 +385,7 @@ Copy `.env.example` to `.env` in the repo root. The backend reads it on startup,
 | `ANTHROPIC_API_KEY` | ✅ Yes | Calls Claude Haiku |
 | `DB_USER` / `DB_PASSWORD` | Optional | Database login (default `agent` / `agent`) |
 | `DB_URL` | Optional | JDBC URL (default `jdbc:postgresql://localhost:5434/agent`) |
+| `OLLAMA_BASE_URL` | Optional | Ollama for embeddings (default `http://localhost:11435`, the compose container) |
 
 > ⚠️ Never commit your `.env` file. It's already in `.gitignore`.
 
@@ -395,7 +404,8 @@ spring-ai-agent/
 │       │   ├── chat/            chat endpoint, message limits
 │       │   ├── order/           OrderService: late rule and order queries
 │       │   ├── refund/          refund endpoints and RefundService: proposals, approval rules, audit
-│       │   ├── tools/           OrderTools, RefundTools: the @Tool methods the model can call
+│       │   ├── rag/             PolicyIngestion: policy files into pgvector when they change
+│       │   ├── tools/           OrderTools, RefundTools, PolicyTools: the @Tool methods the model can call
 │       │   ├── config/          ChatClient and system prompt, security, clock
 │       │   └── common/          error responses, rate-limit counter
 │       ├── main/resources/

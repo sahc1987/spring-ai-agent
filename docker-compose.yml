@@ -12,5 +12,14 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
 
+  ollama:
+    image: ollama/ollama
+    ports:
+      # Localhost only, like Postgres. 11435 so it never collides with an Ollama installed on the host (11434).
+      - "127.0.0.1:11435:11434"
+    volumes:
+      - ollama:/root/.ollama     # keeps nomic-embed-text between restarts
+
 volumes:
   pgdata:
+  ollama:
