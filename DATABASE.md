@@ -59,7 +59,7 @@ erDiagram
   - 2 users: `employee` (EMPLOYEE) and `manager` (MANAGER), demo passwords documented in the README.
   - About 200 fictional orders across all statuses, about 25 of them late.
   - 3 refunds in different states (inserted only when the table is empty, so refunds made in the demo survive restarts).
-- Policy documents in `docs/policies/*.md` (refunds, damaged packages, shipping delays, returns) ingested into `vector_store` at startup when their content hash changed.
+- Policy documents in `docs/policies/*.md` (refunds, damaged or lost packages, shipping delays, returns, what to tell the customer) ingested into `vector_store` at startup, one row per `##` section with metadata `source`, `section` and the file's SHA-256 `hash`. A file is re-embedded only when its hash changed (new rows are added before the old ones are deleted), and rows of removed files are deleted.
 
 ## Soft delete / audit trail
 

@@ -13,7 +13,7 @@ Chat runs on Anthropic Claude Haiku; embeddings on local Ollama. Everything runs
 | Task | Command |
 | --- | --- |
 | Install | `cp .env.example .env` (add `ANTHROPIC_API_KEY`), `cd frontend && npm install` |
-| Start services | `docker compose up -d postgres ollama` then `docker compose exec ollama ollama pull nomic-embed-text` |
+| Start services | `docker compose up -d postgres ollama` (the backend pulls `nomic-embed-text` on first start) |
 | Dev backend | `cd backend && ./mvnw spring-boot:run` |
 | Dev frontend | `cd frontend && npm run dev` (proxies `/api` to `:8090`) |
 | Full demo | `docker compose up --build` then open `http://localhost:8081` |

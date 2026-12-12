@@ -15,7 +15,7 @@ Status: Complete
 | Web | `spring-boot-starter-webmvc`, `spring-boot-starter-validation`, Spring Security |
 | AI | `spring-ai-starter-model-anthropic` (chat), `spring-ai-starter-model-ollama` (embeddings only) |
 | Memory | `spring-ai-starter-model-session-jdbc` (session memory with compaction) |
-| RAG | `spring-ai-starter-vector-store-pgvector`, `spring-ai-vector-store-advisor` |
+| RAG | `spring-ai-starter-vector-store-pgvector`, queried by the `searchPolicies` tool (no advisor) |
 | Database | PostgreSQL 17 with pgvector |
 | Frontend | Vite + React + TypeScript + Tailwind CSS |
 | Ops | Docker Compose, Spring Boot Actuator, Micrometer |
@@ -73,7 +73,7 @@ No MCP in the MVP.
 | `ANTHROPIC_API_KEY` | Chat model | none, required |
 | `DB_URL` | JDBC URL | `jdbc:postgresql://localhost:5434/agent` |
 | `DB_USER` / `DB_PASSWORD` | Database login | `agent` / `agent` |
-| `OLLAMA_BASE_URL` | Embeddings | `http://localhost:11434` |
+| `OLLAMA_BASE_URL` | Embeddings | `http://localhost:11435` (the compose container; 11434 is left free for an Ollama installed on the host) |
 | `SPRING_PROFILES_ACTIVE` | `dev` or `demo` | `dev` |
 
 Fixed properties: `spring.ai.model.chat=anthropic`, `spring.ai.model.embedding=ollama`, `spring.ai.anthropic.chat.max-tokens=1024`. Secrets live in `.env` (git-ignored); `.env.example` is committed.
@@ -86,16 +86,18 @@ flowchart LR
     W -->|/api/v1| C[REST controllers]
     C --> CC[ChatClient]
     subgraph Advisors
-        S[Session advisor] --> Q[QuestionAnswerAdvisor] --> T[ToolCallingAdvisor]
+        S[Session advisor] --> T[ToolCallingAdvisor]
     end
     CC --> S
     T <--> M[Anthropic Claude Haiku]
-    T <--> TL[OrderTools / RefundTools]
+    T <--> TL[OrderTools / RefundTools / PolicyTools]
     TL --> SV[Order + Refund services]
+    TL -->|searchPolicies| VS[pgvector similarity search]
     S <--> DB[(Postgres + pgvector)]
-    Q <--> DB
     SV <--> DB
-    Q --> E[Ollama embeddings]
+    VS <--> DB
+    VS --> E[Ollama embeddings]
+    I[PolicyIngestion on startup] -->|changed docs/policies files| VS
 ```
 
 ## Key decisions with reasons
@@ -104,6 +106,7 @@ flowchart LR
 | --- | --- |
 | Spring AI 2.1.0 on Boot 4.2 | Latest stable line; session memory and tool confirmation only exist in 2.1 |
 | Session memory, not `ChatMemory` | `ChatMemory` is deprecated in 2.1 and its JDBC store drops tool calls |
+| Policy RAG as a `searchPolicies` tool, not a `QuestionAnswerAdvisor` | The advisor embeds and searches on every message; the tool runs only for policy questions, needs no extra dependency, and the eval can check it was called. Policies are split by `##` section and re-embedded only when a file's SHA-256 changes. Spring AI pulls `nomic-embed-text` itself on first start (`pull-model-strategy=when_missing`); its unused Ollama decision model is excluded |
 | Refunds: the tool only proposes, a REST call confirms | Spring AI 2.1's `requiresConfirmation` pauses a tool call, but `ChatClient` can't resume it, and the paused tool call left in session memory breaks the next Anthropic request. So `requestRefund` validates and keeps a proposal in memory (one per user); `POST /api/v1/refunds/confirm` stores it. No tool can create, approve or deny a refund |
 | One Postgres for data, sessions and vectors | One container, one backup, simpler demo |
 | Same origin (Vite proxy / Nginx) | Cookie login and CSRF work without CORS |
