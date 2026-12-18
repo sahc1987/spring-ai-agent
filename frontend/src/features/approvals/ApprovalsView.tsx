@@ -53,9 +53,9 @@ export function ApprovalsView() {
     <main className="flex-1 overflow-y-auto p-4">
       <h1 className="mb-4 text-xl font-medium">{t("approvals.title")}</h1>
       {notice && (
-        <p role="status" className="mb-3 text-sm text-success">
+        <output className="block mb-3 text-sm text-success">
           {t(notice.key, { order: notice.order })}
-        </p>
+        </output>
       )}
       {error && <ErrorBanner>{error}</ErrorBanner>}
       {loadError ? (

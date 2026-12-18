@@ -11,6 +11,10 @@ services:
       - "127.0.0.1:5434:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "${DB_USER:-agent}", "-d", "agent"]
+      interval: 2s
+      retries: 30
 
   ollama:
     image: ollama/ollama
@@ -19,6 +23,34 @@ services:
       - "127.0.0.1:11435:11434"
     volumes:
       - ollama:/root/.ollama     # keeps nomic-embed-text between restarts
+
+  # Full demo: `docker compose up --build`, then http://localhost:8081. For dev, start only postgres and ollama.
+  backend:
+    build: backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+      ollama:
+        condition: service_started
+    restart: on-failure # ponytail: covers Ollama not listening yet on the first start; add a healthcheck if it flaps
+    environment:
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:?Set ANTHROPIC_API_KEY in .env}
+      DB_URL: jdbc:postgresql://postgres:5432/agent
+      DB_USER: ${DB_USER:-agent}
+      DB_PASSWORD: ${DB_PASSWORD:-agent}
+      OLLAMA_BASE_URL: http://ollama:11434
+      POLICIES_DIR: /app/policies
+      # Trust X-Forwarded-For from Nginx, so login lockouts count the real client IP, not the proxy's.
+      SERVER_FORWARD_HEADERS_STRATEGY: native
+    volumes:
+      - ./docs/policies:/app/policies:ro
+    # No ports: only Nginx reaches it.
+
+  web:
+    build: frontend
+    depends_on: [backend]
+    ports:
+      - "127.0.0.1:8081:80" # localhost only: demo accounts with known passwords
 
 volumes:
   pgdata:

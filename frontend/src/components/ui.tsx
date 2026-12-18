@@ -25,10 +25,10 @@ export function Button({
 
 export function Spinner({ label }: { label: string }) {
   return (
-    <p role="status" className="flex items-center gap-2 p-4 text-sm text-muted">
+    <output className="flex items-center gap-2 p-4 text-sm text-muted">
       <Loader2 size={16} aria-hidden className="motion-safe:animate-spin" />
       {label}
-    </p>
+    </output>
   );
 }
 
