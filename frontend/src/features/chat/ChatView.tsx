@@ -75,7 +75,7 @@ function OrderNumbers({ text }: { text: string }) {
   );
 }
 
-export function ChatView({ userName }: { userName: string }) {
+export function ChatView({ userName }: Readonly<{ userName: string }>) {
   const { t } = useTranslation();
   const [sessions, setSessions] = useState<SessionSummary[]>();
   const [sessionsError, setSessionsError] = useState(false);
@@ -365,9 +365,9 @@ export function ChatView({ userName }: { userName: string }) {
         )}
         <div className="px-4">
           {notice && (
-            <p role="status" className="mx-auto mb-2 max-w-3xl text-sm text-success">
+            <output className="block mx-auto mb-2 max-w-3xl text-sm text-success">
               {t(notice.key, { order: notice.order })}
-            </p>
+            </output>
           )}
           {pending && (
             <ConfirmCard
