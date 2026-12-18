@@ -81,7 +81,7 @@ Example answers from the real model, using the demo data:
 | Policy answers from documents (RAG with pgvector and Ollama embeddings, `searchPolicies`) | ✅ Done |
 | React web chat (login, chat, session list, refund confirm card, approvals screen; English and Spanish, light and dark) | ✅ Done |
 | Playwright end-to-end tests (scripted model, fresh database each run) | ✅ Done |
-| Docker demo (`docker compose up --build`) | 🔜 Next |
+| Docker demo (`docker compose up --build`, web chat on `localhost:8081` behind Nginx) | ✅ Done |
 | Eval set (37 questions on the real model, 90% pass bar before merging prompt or tool changes) | ✅ Done (95%) |
 
 The full scope is in [PRD.md](PRD.md).
@@ -229,7 +229,28 @@ All data is fictional seed data. No real customer data is ever loaded.
 
 ## Run it locally
 
-**You need:** JDK 25, Node 22 or newer, Docker, and an [Anthropic API key](https://console.anthropic.com/).
+### Quick demo (Docker only)
+
+**You need:** Docker and an [Anthropic API key](https://console.anthropic.com/).
+
+```bash
+git clone https://github.com/sahc1987/spring-ai-agent.git
+cd spring-ai-agent
+cp .env.example .env      # add your ANTHROPIC_API_KEY
+docker compose up --build # then open http://localhost:8081 and log in as employee / employee123
+```
+
+This builds and starts four containers:
+- PostgreSQL with pgvector;
+- Ollama, which downloads `nomic-embed-text` (about 270 MB) on the first start;
+- the backend, which isn't published to your machine;
+- Nginx, which serves the web chat on `localhost:8081` and forwards `/api` to the backend, so everything is one origin.
+
+The policies in `docs/policies` are mounted read-only, so editing one and restarting the backend re-embeds it. Stop the demo with `docker compose down`; add `-v` to also delete the data.
+
+### For development
+
+**You need:** JDK 25, Node 22 or newer, Docker, and an Anthropic API key.
 
 ```bash
 git clone https://github.com/sahc1987/spring-ai-agent.git
@@ -422,6 +443,9 @@ Copy `.env.example` to `.env` in the repo root. The backend reads it on startup,
 | `DB_USER` / `DB_PASSWORD` | Optional | Database login (default `agent` / `agent`) |
 | `DB_URL` | Optional | JDBC URL (default `jdbc:postgresql://localhost:5434/agent`) |
 | `OLLAMA_BASE_URL` | Optional | Ollama for embeddings (default `http://localhost:11435`, the compose container) |
+| `POLICIES_DIR` | Optional | Folder of policy Markdown files (default `../docs/policies`; the Docker demo mounts it at `/app/policies`) |
+
+The Docker demo sets `DB_URL`, `OLLAMA_BASE_URL` and `POLICIES_DIR` itself; you only fill in `.env`.
 
 > ⚠️ Never commit your `.env` file. It's already in `.gitignore`.
 
@@ -449,7 +473,7 @@ spring-ai-agent/
 │       │   ├── db/migration/    V1 users, V2 orders, V3 refunds and refund events
 │       │   └── db/seed/         demo orders and refunds (not used in tests)
 │       └── test/                controller, tools, and PostgreSQL integration tests
-├── frontend/                    React web chat (Vite, TypeScript, Tailwind)
+├── frontend/                    React web chat (Vite, TypeScript, Tailwind); Dockerfile + nginx.conf for the demo
 │   └── src/
 │       ├── features/auth/       login form
 │       ├── features/chat/       chat view, session list, refund confirm card
@@ -460,7 +484,7 @@ spring-ai-agent/
 │       └── styles/tokens.css    color tokens for light and dark
 ├── docs/policies/               store policies the agent searches
 ├── eval/questions.json          eval cases
-├── docker-compose.yml           PostgreSQL 17 with pgvector, Ollama
+├── docker-compose.yml           PostgreSQL 17 with pgvector, Ollama; plus backend and web (Nginx) for the demo
 ├── .env.example                 environment template
 └── *.md                         PRD, architecture, database, security, testing, code style
 ```
