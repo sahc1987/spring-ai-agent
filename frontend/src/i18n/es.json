@@ -1,0 +1,92 @@
+{
+  "app": {
+    "title": "Store Ops Agent",
+    "loading": "Cargando"
+  },
+  "nav": {
+    "chat": "Chat",
+    "approvals": "Aprobaciones",
+    "main": "Principal"
+  },
+  "prefs": {
+    "language": "Idioma",
+    "theme": "Tema",
+    "system": "Sistema",
+    "light": "Claro",
+    "dark": "Oscuro"
+  },
+  "auth": {
+    "title": "Iniciar sesión",
+    "username": "Usuario",
+    "password": "Contraseña",
+    "submit": "Iniciar sesión",
+    "logout": "Cerrar sesión",
+    "signedInAs": "Sesión de {{name}}",
+    "bad_credentials": "Usuario o contraseña incorrectos.",
+    "locked": "Demasiados intentos fallidos. Inténtalo de nuevo en 15 minutos.",
+    "too_many_requests": "Demasiados intentos fallidos desde tu red. Inténtalo más tarde.",
+    "error": "No se pudo iniciar sesión. Inténtalo de nuevo."
+  },
+  "sessions": {
+    "title": "Chats",
+    "new": "Nuevo chat",
+    "untitled": "Nuevo chat",
+    "empty": "Aún no hay chats.",
+    "openMenu": "Abrir chats",
+    "closeMenu": "Cerrar chats",
+    "loadError": "No se pudieron cargar tus chats.",
+    "today": "Hoy",
+    "earlier": "Anteriores"
+  },
+  "chat": {
+    "thread": "Conversación",
+    "empty": "Pregunta por un pedido, envíos atrasados, un reembolso o la política de la tienda.",
+    "you": "Tú",
+    "agent": "Agente",
+    "thinking": "El agente está pensando",
+    "inputLabel": "Mensaje",
+    "placeholder": "Pregunta al agente",
+    "send": "Enviar",
+    "counter": "{{count}} de {{max}} caracteres",
+    "newMessages": "Mensajes nuevos",
+    "error": "El mensaje no se envió.",
+    "rateLimited": "Llegaste al límite de mensajes. Inténtalo más tarde.",
+    "retry": "Reintentar",
+    "loadError": "No se pudo cargar este chat."
+  },
+  "refund": {
+    "confirmTitle": "Confirmar solicitud de reembolso",
+    "order": "Pedido",
+    "amount": "Monto",
+    "reason": "Motivo",
+    "confirm": "Confirmar solicitud de reembolso",
+    "cancel": "Cancelar",
+    "sent": "Solicitud de reembolso de {{order}} enviada al gerente para su aprobación.",
+    "cancelled": "Solicitud de reembolso cancelada.",
+    "error": "No se pudo actualizar el reembolso. Inténtalo de nuevo.",
+    "pending": "Reembolso por confirmar"
+  },
+  "approvals": {
+    "title": "Reembolsos pendientes",
+    "empty": "No hay reembolsos esperando aprobación.",
+    "requestedBy": "Solicitado por",
+    "requestedAt": "Solicitado",
+    "actions": "Decisión",
+    "note": "Nota para el pedido {{order}}",
+    "notePlaceholder": "Nota opcional",
+    "approve": "Aprobar reembolso",
+    "deny": "Rechazar reembolso",
+    "approved": "Reembolso de {{order}} aprobado.",
+    "denied": "Reembolso de {{order}} rechazado.",
+    "loadError": "No se pudieron cargar los reembolsos pendientes.",
+    "error": "No se pudo guardar la decisión. Inténtalo de nuevo."
+  },
+  "status": {
+    "PENDING": "Pendiente",
+    "APPROVED": "Aprobado",
+    "DENIED": "Rechazado"
+  },
+  "common": {
+    "retry": "Reintentar"
+  }
+}

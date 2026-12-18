@@ -75,7 +75,8 @@ Example answers from the real model, using the demo data:
 | Order lookup and late orders (`getOrderStatus`, `listLateOrders`) | ✅ Done |
 | Refund requests with confirmation and manager approval (`requestRefund`, REST endpoints) | ✅ Done |
 | Policy answers from documents (RAG with pgvector and Ollama embeddings, `searchPolicies`) | ✅ Done |
-| React web chat (login, chat, sessions, approve/deny cards) | 🔜 Next |
+| React web chat (login, chat, session list, refund confirm card, approvals screen; English and Spanish, light and dark) | ✅ Done |
+| Playwright end-to-end tests and the Docker demo (`docker compose up --build`) | 🔜 Next |
 | Eval set (37 questions on the real model, 90% pass bar before merging prompt or tool changes) | ✅ Done (95%) |
 
 The full scope is in [PRD.md](PRD.md).
@@ -170,7 +171,7 @@ flowchart LR
 
 ```mermaid
 flowchart TB
-    U[🧑‍💼 Staff client<br/>curl today, React next] -->|/api/v1, session cookie + CSRF| API
+    U[🧑‍💼 Staff browser<br/>React web chat via Vite] -->|/api/v1, session cookie + CSRF| API
     subgraph Local
         API[⚙️ Spring Boot API<br/>Security · Validation · Actuator]
         API --> CC[🤖 Spring AI ChatClient<br/>session advisor + tools]
@@ -191,6 +192,7 @@ flowchart TB
 | AI | Spring AI 2.1 (`ChatClient`, `@Tool` methods, JDBC session memory with compaction, pgvector store), Anthropic Claude Haiku for chat, Ollama `nomic-embed-text` for embeddings |
 | API | Java 25, Spring Boot 4.2 (Web MVC, Security, Validation, Actuator) |
 | Data | PostgreSQL 17 with pgvector, Flyway migrations, Spring `JdbcClient` with plain SQL (no ORM) |
+| Web | React 19, TypeScript (strict), Vite, Tailwind CSS 4, react-i18next, react-markdown (no raw HTML), lucide-react |
 | Infrastructure | Docker Compose |
 | Tooling | Maven, Spotless (palantir-java-format), compiler warnings as errors; JUnit 5, Mockito, Spring Security Test, Testcontainers |
 
@@ -222,7 +224,7 @@ All data is fictional seed data. No real customer data is ever loaded.
 
 ## Run it locally
 
-**You need:** JDK 25, Docker, and an [Anthropic API key](https://console.anthropic.com/).
+**You need:** JDK 25, Node 22 or newer, Docker, and an [Anthropic API key](https://console.anthropic.com/).
 
 ```bash
 git clone https://github.com/sahc1987/spring-ai-agent.git
@@ -231,10 +233,18 @@ cp .env.example .env                 # add your ANTHROPIC_API_KEY
 docker compose up -d postgres ollama # PostgreSQL on localhost:5434, Ollama on localhost:11435
 cd backend
 ./mvnw spring-boot:run               # Windows: mvnw.cmd spring-boot:run
+
+# in a second terminal
+cd frontend
+npm install
+npm run dev                          # http://localhost:5173, proxies /api to the backend
 ```
+
+Open http://localhost:5173 and log in with a [demo account](#demo-accounts).
 
 | Service | Address |
 | --- | --- |
+| 🖥️ Web chat | http://localhost:5173 |
 | ⚙️ API | http://localhost:8090 |
 | ❤️ Health | http://localhost:8090/actuator/health |
 | 🗄️ PostgreSQL | `localhost:5434`, database `agent` |
@@ -278,6 +288,11 @@ cd backend
 ./mvnw test              # needs Docker running (Testcontainers)
 ./mvnw spotless:check    # formatting
 ./mvnw test -Dgroups=eval   # eval on the real model: needs ANTHROPIC_API_KEY, costs a few cents
+
+cd frontend
+npm run test -- --run    # Vitest + Testing Library + axe
+npm run lint             # ESLint (typescript-eslint strict, react-hooks, jsx-a11y)
+npx prettier --check "src/**/*.{ts,tsx,css,json}"
 ```
 
 ### Eval
@@ -299,6 +314,8 @@ Latest score: **35/37 (95%)**. The two misses: the model checked an order instea
 
 | Test | Covers |
 | --- | --- |
+| `App.test.tsx` (frontend) | Failed login shows a focused alert; Enter sends, a failed message retries, Markdown renders; 429 text; the confirm card sends only the proposal id, and cancel deletes it; a manager approves with a note and the row leaves; employees have no approvals screen; language and theme toggles switch and are saved; no axe violations on login, chat and approvals |
+| `ChatHistoryTest` | On real PostgreSQL: the session list shows only the user's own sessions, even for look-alike usernames (`employee2`, `employe_`) |
 | `ChatControllerTest` | Anonymous calls rejected (401), missing CSRF token rejected, invalid `conversationId` (400), the 21st message in a minute (429 with the standard error body), the agent's answer and the open refund proposal returned, the user passed to tools |
 | `RefundServiceTest` | On real PostgreSQL: nothing stored until confirmed; amount > 0 and ≤ what's left after approved refunds (no refunding twice); one pending refund per order; only your own latest proposal can be confirmed; employees can't decide; managers can't decide their own; approve and deny write events; employees see only their own pending refunds |
 | `RefundControllerTest` | Anonymous calls rejected; employees get 403 on approve and deny before the service runs; managers reach the service as themselves; confirm needs a proposal id; bad ids, unknown paths and wrong methods get 400, 404 and 405 in the standard error shape, not 500 |
@@ -352,6 +369,10 @@ Every POST needs the `X-XSRF-TOKEN` header. Errors use `{ "error": "<code>", "me
 | --- | --- | --- | --- |
 | POST | `/api/v1/auth/login` | none | Form fields `username`, `password` → 204, 401 `bad_credentials`, 423 `locked` |
 | POST | `/api/v1/auth/logout` | user | End the session → 204 |
+| GET | `/api/v1/auth/me` | user | `{ "username", "displayName", "role" }`; 401 when not logged in |
+| GET | `/api/v1/chat/sessions` | user | Your chats, most recent first: `{ "conversationId", "title", "createdAt" }` (up to 50) |
+| GET | `/api/v1/chat/sessions/{conversationId}/messages` | user | One of your chats: `{ "role": "user" or "agent", "text", "at" }` |
+| GET | `/api/v1/chat/pending-refund` | user | The refund waiting for your confirmation, or 404 |
 | POST | `/api/v1/chat` | user | `{ "conversationId": "c-1", "message": "..." }` → `{ "answer": "...", "pendingRefund": { "id", "orderNumber", "amountCents", "reason" } or null }`; 400 on invalid input, 429 over the limit |
 | POST | `/api/v1/refunds/confirm` | user | `{ "proposalId": "<uuid>" }` → 201 with the `PENDING` refund; 404 if it isn't your open proposal, 409 if the order already has a pending refund |
 | DELETE | `/api/v1/refunds/proposal` | user | Cancel your open proposal → 204 |
@@ -401,7 +422,8 @@ spring-ai-agent/
 ├── backend/                     Spring Boot API
 │   └── src/
 │       ├── main/java/dev/saul/agent/
-│       │   ├── chat/            chat endpoint, message limits
+│       │   ├── chat/            chat endpoint, message limits, your chat list and history
+│       │   ├── user/            who is logged in (/auth/me)
 │       │   ├── order/           OrderService: late rule and order queries
 │       │   ├── refund/          refund endpoints and RefundService: proposals, approval rules, audit
 │       │   ├── rag/             PolicyIngestion: policy files into pgvector when they change
@@ -412,7 +434,18 @@ spring-ai-agent/
 │       │   ├── db/migration/    V1 users, V2 orders, V3 refunds and refund events
 │       │   └── db/seed/         demo orders and refunds (not used in tests)
 │       └── test/                controller, tools, and PostgreSQL integration tests
-├── docker-compose.yml           PostgreSQL 17 with pgvector
+├── frontend/                    React web chat (Vite, TypeScript, Tailwind)
+│   └── src/
+│       ├── features/auth/       login form
+│       ├── features/chat/       chat view, session list, refund confirm card
+│       ├── features/approvals/  manager's pending refunds
+│       ├── components/ui.tsx    Button, StatusBadge, ErrorBanner, Spinner, EmptyState
+│       ├── lib/api.ts           fetch with the session cookie and CSRF header
+│       ├── i18n/                en.json, es.json, money and date formats
+│       └── styles/tokens.css    color tokens for light and dark
+├── docs/policies/               store policies the agent searches
+├── eval/questions.json          eval cases
+├── docker-compose.yml           PostgreSQL 17 with pgvector, Ollama
 ├── .env.example                 environment template
 └── *.md                         PRD, architecture, database, security, testing, code style
 ```

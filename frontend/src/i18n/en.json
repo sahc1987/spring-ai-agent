@@ -1,0 +1,92 @@
+{
+  "app": {
+    "title": "Store Ops Agent",
+    "loading": "Loading"
+  },
+  "nav": {
+    "chat": "Chat",
+    "approvals": "Approvals",
+    "main": "Main"
+  },
+  "prefs": {
+    "language": "Language",
+    "theme": "Theme",
+    "system": "System",
+    "light": "Light",
+    "dark": "Dark"
+  },
+  "auth": {
+    "title": "Log in",
+    "username": "Username",
+    "password": "Password",
+    "submit": "Log in",
+    "logout": "Log out",
+    "signedInAs": "Signed in as {{name}}",
+    "bad_credentials": "Wrong username or password.",
+    "locked": "Too many failed attempts. Try again in 15 minutes.",
+    "too_many_requests": "Too many failed logins from your network. Try again later.",
+    "error": "Couldn't log in. Try again."
+  },
+  "sessions": {
+    "title": "Chats",
+    "new": "New chat",
+    "untitled": "New chat",
+    "empty": "No chats yet.",
+    "openMenu": "Open chats",
+    "closeMenu": "Close chats",
+    "loadError": "Couldn't load your chats.",
+    "today": "Today",
+    "earlier": "Earlier"
+  },
+  "chat": {
+    "thread": "Conversation",
+    "empty": "Ask about an order, late shipments, a refund or the store policy.",
+    "you": "You",
+    "agent": "Agent",
+    "thinking": "Agent is thinking",
+    "inputLabel": "Message",
+    "placeholder": "Ask the agent",
+    "send": "Send",
+    "counter": "{{count}} of {{max}} characters",
+    "newMessages": "New messages",
+    "error": "The message wasn't sent.",
+    "rateLimited": "You've hit the message limit. Try again later.",
+    "retry": "Retry",
+    "loadError": "Couldn't load this chat."
+  },
+  "refund": {
+    "confirmTitle": "Confirm refund request",
+    "order": "Order",
+    "amount": "Amount",
+    "reason": "Reason",
+    "confirm": "Confirm refund request",
+    "cancel": "Cancel",
+    "sent": "Refund request for {{order}} sent for manager approval.",
+    "cancelled": "Refund request cancelled.",
+    "error": "Couldn't update the refund. Try again.",
+    "pending": "Refund to confirm"
+  },
+  "approvals": {
+    "title": "Pending refunds",
+    "empty": "No refunds waiting for approval.",
+    "requestedBy": "Requested by",
+    "requestedAt": "Requested",
+    "actions": "Decision",
+    "note": "Note for order {{order}}",
+    "notePlaceholder": "Optional note",
+    "approve": "Approve refund",
+    "deny": "Deny refund",
+    "approved": "Refund for {{order}} approved.",
+    "denied": "Refund for {{order}} denied.",
+    "loadError": "Couldn't load pending refunds.",
+    "error": "Couldn't save the decision. Try again."
+  },
+  "status": {
+    "PENDING": "Pending",
+    "APPROVED": "Approved",
+    "DENIED": "Denied"
+  },
+  "common": {
+    "retry": "Retry"
+  }
+}

@@ -1,0 +1,98 @@
+@import "tailwindcss";
+
+/* Color tokens from DESIGN_SYSTEM.md. "System" = no data-theme, so prefers-color-scheme decides. */
+:root {
+  --bg: #f7f6f2;
+  --surface: #ffffff;
+  --surface-muted: #f1efe8;
+  --border: #d3d1c7;
+  --border-strong: #7a7974;
+  --text: #2c2c2a;
+  --text-muted: #5f5e5a;
+  --accent: #185fa5;
+  --accent-bg: #e6f1fb;
+  --on-accent: #ffffff;
+  --success: #3b6d11;
+  --warning: #854f0b;
+  --danger: #a32d2d;
+  color-scheme: light;
+}
+
+/* ponytail: the dark values appear twice (explicit Dark and System-in-dark); CSS can't share one block for both. */
+:root[data-theme="dark"] {
+  --bg: #191918;
+  --surface: #232322;
+  --surface-muted: #2c2c2a;
+  --border: #444441;
+  --border-strong: #888780;
+  --text: #f1efe8;
+  --text-muted: #b4b2a9;
+  --accent: #85b7eb;
+  --accent-bg: #0c2a47;
+  --on-accent: #042c53;
+  --success: #97c459;
+  --warning: #ef9f27;
+  --danger: #f09595;
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --bg: #191918;
+    --surface: #232322;
+    --surface-muted: #2c2c2a;
+    --border: #444441;
+    --border-strong: #888780;
+    --text: #f1efe8;
+    --text-muted: #b4b2a9;
+    --accent: #85b7eb;
+    --accent-bg: #0c2a47;
+    --on-accent: #042c53;
+    --success: #97c459;
+    --warning: #ef9f27;
+    --danger: #f09595;
+    color-scheme: dark;
+  }
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-text: var(--text);
+  --color-muted: var(--text-muted);
+  --color-accent: var(--accent);
+  --color-accent-bg: var(--accent-bg);
+  --color-on-accent: var(--on-accent);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --font-sans: ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Code", monospace;
+  --text-xl: 22px;
+  --text-xl--line-height: 30px;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+}
+
+/* Visible 2 px focus ring in the accent color on every control. */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

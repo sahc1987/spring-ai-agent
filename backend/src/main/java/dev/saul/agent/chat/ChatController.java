@@ -11,10 +11,14 @@ import jakarta.validation.constraints.Size;
 import java.security.Principal;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.session.advisor.SessionAdvisors;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -25,9 +29,10 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/v1/chat")
 class ChatController {
 
+    static final String CONVERSATION_ID = "[A-Za-z0-9-]{1,64}"; // no ":", so it can't reach another user's session
+
     record ChatRequest(
-            @NotBlank @Pattern(regexp = "[A-Za-z0-9-]{1,64}")
-            String conversationId,
+            @NotBlank @Pattern(regexp = CONVERSATION_ID) String conversationId,
 
             @NotBlank @Size(max = 2000) String message) {}
 
@@ -39,12 +44,31 @@ class ChatController {
 
     private final ChatClient agent;
     private final RefundService refunds;
+    private final ChatHistory history;
     private final FixedWindowCounter perMinute = new FixedWindowCounter(Duration.ofMinutes(1), Clock.systemUTC());
     private final FixedWindowCounter perDay = new FixedWindowCounter(Duration.ofDays(1), Clock.systemUTC());
 
-    ChatController(ChatClient agent, RefundService refunds) {
+    ChatController(ChatClient agent, RefundService refunds, ChatHistory history) {
         this.agent = agent;
         this.refunds = refunds;
+        this.history = history;
+    }
+
+    @GetMapping("/sessions")
+    List<ChatHistory.SessionSummary> sessions(Principal user) {
+        return history.list(user.getName());
+    }
+
+    @GetMapping("/sessions/{conversationId}/messages")
+    List<ChatHistory.ChatMessage> messages(
+            @PathVariable @Pattern(regexp = CONVERSATION_ID) String conversationId, Principal user) {
+        return history.messages(user.getName(), conversationId);
+    }
+
+    /** The refund waiting for this user's confirmation, so the app can show the card after a reload. */
+    @GetMapping("/pending-refund")
+    ResponseEntity<Proposal> pendingRefund(Principal user) {
+        return ResponseEntity.of(refunds.openProposal(user.getName()));
     }
 
     @PostMapping

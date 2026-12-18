@@ -1,8 +1,10 @@
 package dev.saul.agent.chat;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -44,6 +46,16 @@ class ChatControllerTest {
 
     @MockitoBean
     RefundService refunds;
+
+    @MockitoBean
+    ChatHistory history;
+
+    @Test
+    @WithMockUser(username = "employee", roles = "EMPLOYEE")
+    void rejectsAConversationIdThatCouldReachAnotherSession() throws Exception {
+        mvc.perform(get("/api/v1/chat/sessions/x:y/messages")).andExpect(status().isBadRequest());
+        verifyNoInteractions(history);
+    }
 
     static final String VALID = """
             {"conversationId":"c-1","message":"Where is ORD-1042?"}""";
