@@ -52,7 +52,8 @@
     "error": "El mensaje no se envió.",
     "rateLimited": "Llegaste al límite de mensajes. Inténtalo más tarde.",
     "retry": "Reintentar",
-    "loadError": "No se pudo cargar este chat."
+    "loadError": "No se pudo cargar este chat.",
+    "subtitle": "Pedidos · Reembolsos · Políticas"
   },
   "refund": {
     "confirmTitle": "Confirmar solicitud de reembolso",

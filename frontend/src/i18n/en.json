@@ -52,7 +52,8 @@
     "error": "The message wasn't sent.",
     "rateLimited": "You've hit the message limit. Try again later.",
     "retry": "Retry",
-    "loadError": "Couldn't load this chat."
+    "loadError": "Couldn't load this chat.",
+    "subtitle": "Orders · Refunds · Policies"
   },
   "refund": {
     "confirmTitle": "Confirm refund request",
