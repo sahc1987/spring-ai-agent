@@ -10,7 +10,7 @@ Status: Complete
 | Slice (backend) | Controllers with `@WebMvcTest`, security rules, mocked `ChatClient` | No |
 | Integration (backend) | Repositories, Flyway migrations, session memory, pgvector, full Spring context | No (stub `ChatModel`) |
 | Unit (frontend) | Components, hooks, API client, i18n keys | No |
-| E2E | Key flows in a real browser against the Docker Compose stack | Stubbed by default |
+| E2E | Key flows in a real browser against the real backend and a fresh database | No (scripted `ChatModel`) |
 | Eval | Agent behavior on a fixed question set | Yes (real Claude Haiku) |
 
 ## Tools per level
@@ -18,8 +18,11 @@ Status: Complete
 - **Backend unit and slice:** JUnit 5, Mockito, AssertJ, Spring Boot Test, `spring-security-test`.
 - **Backend integration:** Testcontainers with `pgvector/pgvector:pg17`; a stub `ChatModel` bean that returns scripted replies and tool calls; a fake `EmbeddingModel` returning fixed vectors.
 - **Frontend unit:** Vitest, React Testing Library, `@testing-library/user-event`, `vitest-axe` for accessibility checks (asserting `violations` is empty). API calls use a small `fetch` stub keyed by "METHOD path" in `App.test.tsx`; move to MSW if the handlers outgrow that file.
-- **E2E:** not built yet. Needs the `e2e` profile with the stub `ChatModel` below; until then the three flows were checked by hand in the browser.
-- **E2E:** Playwright (Chromium) with `@axe-core/playwright`; backend runs with the `e2e` profile, which swaps in the stub `ChatModel` so runs are free and repeatable.
+- **E2E:** Playwright (Chromium) with `@axe-core/playwright`, in `frontend/e2e/`. `playwright.config.ts` starts its own servers:
+  - the backend through `E2eApplication`, a launcher in the backend test sources run with `spring-boot:test-run` on port 8091 and the `e2e` profile. It starts a fresh Testcontainers Postgres with the demo seed, a scripted `ChatModel` and fake embeddings, so runs never call Anthropic or Ollama and always start from the same data;
+  - Vite on port 5174, proxying to the backend on 8091.
+
+  The scripted model calls `requestRefund` when the message says "refund" and `getOrderStatus` otherwise, using the latest order number in the user's messages; its reply echoes the tool result. The backend is never reused between runs, because a reused one already holds the refund. Vitest only picks up `src/**/*.test.*`.
 - **Eval:** `eval/questions.json` (30 questions with expected tool calls or facts) and `AgentEvalTest`, tagged `eval`, which runs them against the real model on a fresh Testcontainers database with the demo seed. A case passes when the expected tools were called, forbidden tools were not, and the answer contains every `mustContain` fact (`a|b` means either) and no `mustNotContain` text. Tool calls are recorded from Spring AI's tool-calling observations. The test prints one line per case and fails below 90%. Plain `./mvnw test` excludes the `eval` tag (Surefire `excludedGroups`); `-Dgroups=eval` turns on a Maven profile that runs only the eval.
 
 ## What must always be tested
