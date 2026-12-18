@@ -34,7 +34,7 @@ export function SessionList({
   const { t } = useTranslation();
   return (
     <nav aria-label={t("sessions.title")} className="flex h-full flex-col gap-2 p-3">
-      <Button onClick={onNew}>
+      <Button onClick={onNew} className="shrink-0">
         <Plus size={16} aria-hidden />
         {t("sessions.new")}
       </Button>

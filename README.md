@@ -13,6 +13,10 @@
 ![Testcontainers](https://img.shields.io/badge/Testcontainers-291A3F?style=flat-square&logo=testcontainers&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white)
 
+<br><br>
+
+<img src="docs/images/chat.png" alt="Store Ops Agent web chat: a manager asks where order ORD-1042 is, how many orders are late, and for a $25 refund on ORD-1002; the agent answers each question and a refund card waits for confirmation" width="900">
+
 </div>
 
 ---
