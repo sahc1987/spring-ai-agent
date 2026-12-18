@@ -15,6 +15,8 @@
   --success: #3b6d11;
   --warning: #854f0b;
   --danger: #a32d2d;
+  --user-bubble: #fbd46d;
+  --on-user-bubble: #2c2c2a;
   color-scheme: light;
 }
 
@@ -33,6 +35,8 @@
   --success: #97c459;
   --warning: #ef9f27;
   --danger: #f09595;
+  --user-bubble: #5c4513;
+  --on-user-bubble: #fbeccc;
   color-scheme: dark;
 }
 
@@ -51,6 +55,8 @@
     --success: #97c459;
     --warning: #ef9f27;
     --danger: #f09595;
+    --user-bubble: #5c4513;
+    --on-user-bubble: #fbeccc;
     color-scheme: dark;
   }
 }
@@ -69,6 +75,8 @@
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-danger: var(--danger);
+  --color-user-bubble: var(--user-bubble);
+  --color-on-user-bubble: var(--on-user-bubble);
   --font-sans: ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
   --font-mono: ui-monospace, "Cascadia Code", monospace;
   --text-xl: 22px;
@@ -81,10 +89,13 @@ body {
   font-family: var(--font-sans);
 }
 
-/* Visible 2 px focus ring in the accent color on every control. */
-:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+/* Visible 2 px focus ring in the accent color on every control. In the base layer, so a utility such as the
+   chat input's outline-none (its bar draws the ring instead) can override it. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

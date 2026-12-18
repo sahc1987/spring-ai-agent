@@ -37,7 +37,7 @@ export function ConfirmCard({
   return (
     <section
       aria-labelledby="confirm-title"
-      className="mx-auto mb-3 max-w-4xl rounded-md border border-accent bg-accent-bg px-3 py-2 text-sm"
+      className="mx-auto mb-3 max-w-3xl rounded-2xl border border-accent bg-surface px-4 py-3 text-sm shadow-sm"
     >
       {/* One line in the same log style: label | order | amount | reason | actions. */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">

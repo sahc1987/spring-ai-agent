@@ -4,7 +4,7 @@ Status: Complete
 
 ## Tone and brand
 
-Sober internal tool: neutral grays, one blue accent, dense and readable. It should read like an operations log, not a consumer AI chat: no bubbles, no bot avatar, no "How can I help?" screen. No logos, no real brand marks. Copy is short and direct, in sentence case, verb-first buttons ("Approve refund", "New chat"). No exclamation marks, no "successfully".
+Friendly internal tool: neutral grays, one blue accent, a warm yellow for the user's own messages, soft rounded cards. The chat is a classic two-sided conversation with a generic bot icon for the agent and the user's initials. No logos, no real brand marks, no mascots or photos. Copy is short and direct, in sentence case, verb-first buttons ("Approve refund", "New chat"). No exclamation marks, no "successfully".
 
 ## Color tokens (light + dark)
 
@@ -14,17 +14,19 @@ Defined as CSS variables in `frontend/src/styles/tokens.css` and mapped into Tai
 | --- | --- | --- | --- |
 | `--bg` | `#F7F6F2` | `#191918` | Page background |
 | `--surface` | `#FFFFFF` | `#232322` | Chat panel, cards |
-| `--surface-muted` | `#F1EFE8` | `#2C2C2A` | User message bubble, table header |
+| `--surface-muted` | `#F1EFE8` | `#2C2C2A` | Order-number chips, table header |
 | `--border` | `#D3D1C7` | `#444441` | Decorative hairlines and dividers only |
 | `--border-strong` | `#7A7974` | `#888780` | Input, textarea and secondary-button outlines (3:1 minimum) |
 | `--text` | `#2C2C2A` | `#F1EFE8` | Body text |
 | `--text-muted` | `#5F5E5A` | `#B4B2A9` | Secondary text, timestamps |
 | `--accent` | `#185FA5` | `#85B7EB` | Primary buttons, links, focus ring |
-| `--accent-bg` | `#E6F1FB` | `#0C2A47` | Pending-approval card background |
+| `--accent-bg` | `#E6F1FB` | `#0C2A47` | Agent avatar; at 40% it tints the chat background |
 | `--on-accent` | `#FFFFFF` | `#042C53` | Text on accent buttons |
 | `--success` | `#3B6D11` | `#97C459` | Approved, delivered |
 | `--warning` | `#854F0B` | `#EF9F27` | Late orders, pending |
 | `--danger` | `#A32D2D` | `#F09595` | Denied, errors |
+| `--user-bubble` | `#FBD46D` | `#5C4513` | User message bubble and user avatar |
+| `--on-user-bubble` | `#2C2C2A` | `#FBECCC` | Text on `--user-bubble` (9.8:1 light, 7.8:1 dark) |
 
 Checked with the WCAG formula: every text token on `--bg`, `--surface`, `--surface-muted` and `--accent-bg` is 5.4:1 or higher in light and 6.3:1 or higher in dark; `--on-accent` on `--accent` is 6.5:1. `--border` is 1.3 to 1.8:1, so it is never the only edge of a control; `--border-strong` is 3.8:1 or higher (WCAG 1.4.11).
 
@@ -43,8 +45,8 @@ System font stack: `ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif`; c
 ## Spacing and radius scale
 
 - Spacing: Tailwind 4 px scale; use 1, 2, 3, 4, 6, 8 (4 to 32 px) only.
-- Radius: 6 px for buttons and inputs, 8 px for bubbles and cards, full for badges.
-- Borders 1 px; no shadows except the focus ring; no gradients.
+- Radius: 6 px for buttons and inputs; 16 px for chat bubbles and chat cards, with the corner next to the avatar at 2 px; the chat input is a pill; full for badges, avatars and the send button.
+- Borders 1 px; a small soft shadow (`shadow-sm`) only on chat bubbles, the chat header card, the confirm card and the chat input; no gradients.
 - Hit targets: at least 24 x 24 px (WCAG 2.2 target size); icon buttons are 32 x 32 px, primary buttons 36 px tall.
 
 ## Core components
@@ -54,12 +56,13 @@ System font stack: `ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif`; c
 | `AppShell` | Top bar (title, language toggle, theme toggle, user menu) + sidebar + main panel |
 | `LoginForm` | Visible labels, error shown under the form and announced with `role="alert"`, focus moves to the error after a failed attempt |
 | `SessionList` | Sidebar list of chat sessions grouped Today / Earlier, one line each (title, then time or date in monospace); the open chat has a 2 px accent bar on the left. "New chat" is a secondary button |
-| `ChatThread` | An ops log, not chat bubbles: each message is a row of time (monospace) · `YOU` / `AGENT` label (small caps; agent in `--accent`) · text, with a hairline between exchanges, in a centered column up to 56 rem wide. Order numbers render in monospace on `--surface-muted`. Agent replies render Markdown (lists, tables, bold) with no raw HTML. Auto-scroll only when the user is already at the bottom; otherwise show a "New messages" button. Times are always visible |
-| `TypingIndicator` | Three-dot "Agent is thinking" row while waiting; text "Checking orders" when a tool runs; replaced by the answer |
+| `ChatHeader` | Card at the top of the chat: agent icon with a green online dot, the app name as the page `h1`, and a one-line subtitle ("Orders · Refunds · Policies"); on small screens it also holds the chat-list menu button |
+| `ChatThread` | Bubbles in a centered column up to 48 rem wide. Agent messages are on the left in a `--surface` bubble with a bot-icon avatar; user messages are on the right in a `--user-bubble` bubble with the user's initials. Each bubble has its time under it, and a visually hidden "You" / "Agent" label, because the avatars are decorative. Long words wrap anywhere, so nothing scrolls sideways. The empty state is one agent bubble with the hint text. Order numbers render in monospace on `--surface-muted`. Agent replies render Markdown (lists, tables, bold) with no raw HTML. Auto-scroll only when the user is already at the bottom; otherwise show a "New messages" button. Times are always visible |
+| `TypingIndicator` | Agent bubble with three bouncing dots and a visually hidden "Agent is thinking" while waiting; text "Checking orders" when a tool runs; replaced by the answer |
 | `MessageError` | Inline error under a failed message with a Retry button; 429 shows "You've hit the message limit. Try again in N seconds." |
-| `ChatInput` | One command-style bar: `>` prompt, a textarea that grows with its content (Enter sends, Shift+Enter new line), and an icon send button; the bar's outline is the focus ring. Visually hidden label; counter shown from 1800 characters on; input stays enabled while the agent answers, send is blocked until it finishes |
+| `ChatInput` | A rounded pill: a textarea that grows with its content (Enter sends, Shift+Enter new line) and a round primary send button; the pill's outline is the focus ring. Visually hidden label; counter shown from 1800 characters on; input stays enabled while the agent answers, send is blocked until it finishes |
 | `ToolCallChip` | Small muted chip under an agent message: "Looked up ORD-1042" |
-| `ConfirmCard` | One strip on `--accent-bg` above the input: "Refund to confirm" label, order (monospace), amount, reason, Confirm / Cancel. Field names are visually hidden but read by screen readers |
+| `ConfirmCard` | One rounded card on `--surface` with an accent border, above the input: "Refund to confirm" label, order (monospace), amount, reason, Confirm / Cancel. Field names are visually hidden but read by screen readers |
 | `ApprovalsTable` | Manager screen: pending refunds with Approve / Deny and a note field |
 | `StatusBadge` | Order and refund states, colored with success / warning / danger |
 | `Button` | `primary` (accent fill), `secondary` (border), `ghost`; one primary per view, except one per row in `ApprovalsTable` |

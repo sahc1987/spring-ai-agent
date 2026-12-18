@@ -118,7 +118,7 @@ export function App() {
           </Button>
         </div>
       </header>
-      {view === "approvals" ? <ApprovalsView /> : <ChatView />}
+      {view === "approvals" ? <ApprovalsView /> : <ChatView userName={me.displayName} />}
     </div>
   );
 }

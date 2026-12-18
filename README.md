@@ -13,6 +13,10 @@
 ![Testcontainers](https://img.shields.io/badge/Testcontainers-291A3F?style=flat-square&logo=testcontainers&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white)
 
+<br><br>
+
+<img src="docs/images/chat.png" alt="Store Ops Agent web chat: a manager asks where order ORD-1042 is, how many orders are late, and for a $25 refund on ORD-1002; the agent answers each question and a refund card waits for confirmation" width="900">
+
 </div>
 
 ---
@@ -76,7 +80,8 @@ Example answers from the real model, using the demo data:
 | Refund requests with confirmation and manager approval (`requestRefund`, REST endpoints) | ✅ Done |
 | Policy answers from documents (RAG with pgvector and Ollama embeddings, `searchPolicies`) | ✅ Done |
 | React web chat (login, chat, session list, refund confirm card, approvals screen; English and Spanish, light and dark) | ✅ Done |
-| Playwright end-to-end tests and the Docker demo (`docker compose up --build`) | 🔜 Next |
+| Playwright end-to-end tests (scripted model, fresh database each run) | ✅ Done |
+| Docker demo (`docker compose up --build`) | 🔜 Next |
 | Eval set (37 questions on the real model, 90% pass bar before merging prompt or tool changes) | ✅ Done (95%) |
 
 The full scope is in [PRD.md](PRD.md).
@@ -293,7 +298,16 @@ cd frontend
 npm run test -- --run    # Vitest + Testing Library + axe
 npm run lint             # ESLint (typescript-eslint strict, react-hooks, jsx-a11y)
 npx prettier --check "src/**/*.{ts,tsx,css,json}"
+npx playwright install chromium   # once
+npx playwright test      # E2E: needs Docker and JAVA_HOME on JDK 25; starts its own backend (8091) and Vite (5174)
 ```
+
+The E2E backend is [`E2eApplication`](backend/src/test/java/dev/saul/agent/E2eApplication.java), a test-only launcher with the `e2e` profile:
+- a fresh Testcontainers Postgres with the demo seed on every run;
+- a scripted chat model that calls one tool per message and echoes its result;
+- fake embeddings.
+
+It never calls Anthropic or Ollama, so runs are free and repeatable. Ports 8091 and 5174 keep it away from a dev backend that uses the real model.
 
 ### Eval
 
@@ -315,6 +329,7 @@ Latest score: **35/37 (95%)**. The two misses: the model checked an order instea
 | Test | Covers |
 | --- | --- |
 | `App.test.tsx` (frontend) | Failed login shows a focused alert; Enter sends, a failed message retries, Markdown renders; 429 text; the confirm card sends only the proposal id, and cancel deletes it; a manager approves with a note and the row leaves; employees have no approvals screen; language and theme toggles switch and are saved; no axe violations on login, chat and approvals |
+| `e2e/flows.spec.ts` (Playwright) | In Chromium against the real backend: an employee asks about ORD-1042, then asks a follow-up with no order number, which only session memory can answer; the employee requests and confirms a refund; the manager approves it and the row leaves the queue; no axe violations on chat and approvals |
 | `ChatHistoryTest` | On real PostgreSQL: the session list shows only the user's own sessions, even for look-alike usernames (`employee2`, `employe_`) |
 | `ChatControllerTest` | Anonymous calls rejected (401), missing CSRF token rejected, invalid `conversationId` (400), the 21st message in a minute (429 with the standard error body), the agent's answer and the open refund proposal returned, the user passed to tools |
 | `RefundServiceTest` | On real PostgreSQL: nothing stored until confirmed; amount > 0 and ≤ what's left after approved refunds (no refunding twice); one pending refund per order; only your own latest proposal can be confirmed; employees can't decide; managers can't decide their own; approve and deny write events; employees see only their own pending refunds |
