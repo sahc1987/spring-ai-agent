@@ -8,7 +8,11 @@ import { ChatView } from "./features/chat/ChatView";
 import { LANGUAGES } from "./i18n";
 import { api, type Me } from "./lib/api";
 
-type Theme = "system" | "light" | "dark";
+const THEMES = ["system", "light", "dark"] as const;
+type Theme = (typeof THEMES)[number];
+/** Only a known theme is ever stored or applied; anything else falls back to system. */
+const toTheme = (value: string | null): Theme =>
+  THEMES.find((theme) => theme === value) ?? "system";
 
 /** System removes data-theme, so the CSS follows prefers-color-scheme. */
 function applyTheme(theme: Theme) {
@@ -23,9 +27,7 @@ export function App() {
   const { t, i18n } = useTranslation();
   const [me, setMe] = useState<Me | null>();
   const [view, setView] = useState<"chat" | "approvals">("chat");
-  const [theme, setTheme] = useState<Theme>(
-    () => (localStorage.getItem("theme") as Theme | null) ?? "system",
-  );
+  const [theme, setTheme] = useState(() => toTheme(localStorage.getItem("theme")));
 
   useEffect(() => applyTheme(theme), [theme]);
   useEffect(() => {
@@ -62,9 +64,9 @@ export function App() {
         id="theme"
         className={SELECT}
         value={theme}
-        onChange={(e) => setTheme(e.target.value as Theme)}
+        onChange={(e) => setTheme(toTheme(e.target.value))}
       >
-        {(["system", "light", "dark"] as const).map((option) => (
+        {THEMES.map((option) => (
           <option key={option} value={option}>
             {t(`prefs.${option}`)}
           </option>

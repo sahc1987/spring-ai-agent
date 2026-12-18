@@ -185,3 +185,12 @@ test("language and theme toggles switch the UI and are saved", async () => {
   expect(document.documentElement.dataset.theme).toBe("dark");
   expect(localStorage.getItem("theme")).toBe("dark");
 });
+
+test("an unknown stored theme falls back to system and is overwritten", async () => {
+  localStorage.setItem("theme", "<img onerror=x>");
+  mockApi(loggedInAs(EMPLOYEE));
+  render(<App />);
+  expect(await screen.findByLabelText("Theme")).toHaveValue("system");
+  expect(document.documentElement.dataset.theme).toBeUndefined();
+  expect(localStorage.getItem("theme")).toBe("system");
+});
