@@ -17,7 +17,8 @@ Status: Complete
 
 - **Backend unit and slice:** JUnit 5, Mockito, AssertJ, Spring Boot Test, `spring-security-test`.
 - **Backend integration:** Testcontainers with `pgvector/pgvector:pg17`; a stub `ChatModel` bean that returns scripted replies and tool calls; a fake `EmbeddingModel` returning fixed vectors.
-- **Frontend unit:** Vitest, React Testing Library, `@testing-library/user-event`, MSW for API mocks, `vitest-axe` for accessibility checks.
+- **Frontend unit:** Vitest, React Testing Library, `@testing-library/user-event`, `vitest-axe` for accessibility checks (asserting `violations` is empty). API calls use a small `fetch` stub keyed by "METHOD path" in `App.test.tsx`; move to MSW if the handlers outgrow that file.
+- **E2E:** not built yet. Needs the `e2e` profile with the stub `ChatModel` below; until then the three flows were checked by hand in the browser.
 - **E2E:** Playwright (Chromium) with `@axe-core/playwright`; backend runs with the `e2e` profile, which swaps in the stub `ChatModel` so runs are free and repeatable.
 - **Eval:** `eval/questions.json` (30 questions with expected tool calls or facts) and `AgentEvalTest`, tagged `eval`, which runs them against the real model on a fresh Testcontainers database with the demo seed. A case passes when the expected tools were called, forbidden tools were not, and the answer contains every `mustContain` fact (`a|b` means either) and no `mustNotContain` text. Tool calls are recorded from Spring AI's tool-calling observations. The test prints one line per case and fails below 90%. Plain `./mvnw test` excludes the `eval` tag (Surefire `excludedGroups`); `-Dgroups=eval` turns on a Maven profile that runs only the eval.
 

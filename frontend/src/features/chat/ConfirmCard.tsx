@@ -1,0 +1,74 @@
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Button } from "../../components/ui";
+import { money } from "../../i18n";
+import { api, type Notice, type Proposal } from "../../lib/api";
+
+/** The refund the agent proposed. Nothing is stored until the employee confirms here. */
+export function ConfirmCard({
+  proposal,
+  onDone,
+}: {
+  proposal: Proposal;
+  onDone: (notice: Notice) => void;
+}) {
+  const { t } = useTranslation();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+
+  async function act(confirm: boolean) {
+    setBusy(true);
+    setError(false);
+    try {
+      if (confirm) {
+        await api("/api/v1/refunds/confirm", { json: { proposalId: proposal.id } });
+        onDone({ key: "refund.sent", order: proposal.orderNumber });
+      } else {
+        await api("/api/v1/refunds/proposal", { method: "DELETE" });
+        onDone({ key: "refund.cancelled" });
+      }
+    } catch {
+      setError(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section
+      aria-labelledby="confirm-title"
+      className="mx-auto mb-3 max-w-4xl rounded-md border border-accent bg-accent-bg px-3 py-2 text-sm"
+    >
+      {/* One line in the same log style: label | order | amount | reason | actions. */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <h2
+          id="confirm-title"
+          className="text-xs leading-5 font-medium tracking-wide text-accent uppercase"
+        >
+          {t("refund.pending")}
+        </h2>
+        <dl className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-4 gap-y-1">
+          <dt className="sr-only">{t("refund.order")}</dt>
+          <dd className="font-mono">{proposal.orderNumber}</dd>
+          <dt className="sr-only">{t("refund.amount")}</dt>
+          <dd className="font-mono font-medium">{money(proposal.amountCents)}</dd>
+          <dt className="sr-only">{t("refund.reason")}</dt>
+          <dd className="min-w-0 text-muted">{proposal.reason}</dd>
+        </dl>
+        <div className="flex gap-2">
+          <Button variant="primary" disabled={busy} onClick={() => void act(true)}>
+            {t("refund.confirm")}
+          </Button>
+          <Button disabled={busy} onClick={() => void act(false)}>
+            {t("refund.cancel")}
+          </Button>
+        </div>
+      </div>
+      {error && (
+        <p role="alert" className="mt-2 text-danger">
+          {t("refund.error")}
+        </p>
+      )}
+    </section>
+  );
+}

@@ -4,7 +4,7 @@ Status: Complete
 
 ## Tone and brand
 
-Sober internal tool: neutral grays, one blue accent, dense and readable. No logos, no real brand marks. Copy is short and direct, in sentence case, verb-first buttons ("Approve refund", "New chat"). No exclamation marks, no "successfully".
+Sober internal tool: neutral grays, one blue accent, dense and readable. It should read like an operations log, not a consumer AI chat: no bubbles, no bot avatar, no "How can I help?" screen. No logos, no real brand marks. Copy is short and direct, in sentence case, verb-first buttons ("Approve refund", "New chat"). No exclamation marks, no "successfully".
 
 ## Color tokens (light + dark)
 
@@ -53,13 +53,13 @@ System font stack: `ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif`; c
 | --- | --- |
 | `AppShell` | Top bar (title, language toggle, theme toggle, user menu) + sidebar + main panel |
 | `LoginForm` | Visible labels, error shown under the form and announced with `role="alert"`, focus moves to the error after a failed attempt |
-| `SessionList` | Sidebar list of chat sessions, "New chat" button |
-| `ChatThread` | Message list; user bubbles right on `--surface-muted`, agent bubbles left with border. Agent replies render Markdown (lists, tables, bold) with a sanitizer and no raw HTML. Auto-scroll only when the user is already at the bottom; otherwise show a "New messages" button. Each message has a time on hover and focus |
+| `SessionList` | Sidebar list of chat sessions grouped Today / Earlier, one line each (title, then time or date in monospace); the open chat has a 2 px accent bar on the left. "New chat" is a secondary button |
+| `ChatThread` | An ops log, not chat bubbles: each message is a row of time (monospace) · `YOU` / `AGENT` label (small caps; agent in `--accent`) · text, with a hairline between exchanges, in a centered column up to 56 rem wide. Order numbers render in monospace on `--surface-muted`. Agent replies render Markdown (lists, tables, bold) with no raw HTML. Auto-scroll only when the user is already at the bottom; otherwise show a "New messages" button. Times are always visible |
 | `TypingIndicator` | Three-dot "Agent is thinking" row while waiting; text "Checking orders" when a tool runs; replaced by the answer |
 | `MessageError` | Inline error under a failed message with a Retry button; 429 shows "You've hit the message limit. Try again in N seconds." |
-| `ChatInput` | Visible label (visually hidden is fine), textarea (Enter sends, Shift+Enter new line), send button, counter shown from 1800 characters on; input stays enabled while the agent answers, send is blocked until it finishes |
+| `ChatInput` | One command-style bar: `>` prompt, a textarea that grows with its content (Enter sends, Shift+Enter new line), and an icon send button; the bar's outline is the focus ring. Visually hidden label; counter shown from 1800 characters on; input stays enabled while the agent answers, send is blocked until it finishes |
 | `ToolCallChip` | Small muted chip under an agent message: "Looked up ORD-1042" |
-| `ConfirmCard` | Refund details awaiting the employee's confirmation: Confirm / Cancel |
+| `ConfirmCard` | One strip on `--accent-bg` above the input: "Refund to confirm" label, order (monospace), amount, reason, Confirm / Cancel. Field names are visually hidden but read by screen readers |
 | `ApprovalsTable` | Manager screen: pending refunds with Approve / Deny and a note field |
 | `StatusBadge` | Order and refund states, colored with success / warning / danger |
 | `Button` | `primary` (accent fill), `secondary` (border), `ghost`; one primary per view, except one per row in `ApprovalsTable` |

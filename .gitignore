@@ -6,3 +6,6 @@ backups/
 .idea/
 *.iml
 .vscode/
+.playwright-mcp/
+.playwright-screenshots/
+test-results/
