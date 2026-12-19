@@ -65,6 +65,7 @@
     "sent": "Refund request for {{order}} sent for manager approval.",
     "cancelled": "Refund request cancelled.",
     "error": "Couldn't update the refund. Try again.",
+    "stale": "This refund request expired or the order already has a pending refund. Ask the agent again if you still need it.",
     "pending": "Refund to confirm"
   },
   "approvals": {
@@ -80,7 +81,8 @@
     "approved": "Refund for {{order}} approved.",
     "denied": "Refund for {{order}} denied.",
     "loadError": "Couldn't load pending refunds.",
-    "error": "Couldn't save the decision. Try again."
+    "error": "Couldn't save the decision. Try again.",
+    "alreadyDecided": "The refund for {{order}} was already decided by another manager."
   },
   "status": {
     "PENDING": "Pending",

@@ -31,11 +31,16 @@ export interface Refund {
   createdAt: string;
 }
 
-/** A status message kept as an i18n key, so it follows a language switch. */
+/** A status message kept as an i18n key, so it follows a language switch. `failed` shows it as an error. */
 export interface Notice {
   key: string;
   order?: string;
+  failed?: boolean;
 }
+
+/** Fired on a 401 from anything but the login call: the session expired, so the app shows the login form. */
+export const UNAUTHORIZED = "unauthorized";
+const LOGIN = "/api/v1/auth/login";
 
 /** Every backend error has the shape { error, message }; `code` is the error field. */
 export class ApiError extends Error {
@@ -78,6 +83,7 @@ export async function api<T>(
   }
   const res = await fetch(path, { method, headers, body, credentials: "same-origin" });
   if (!res.ok) {
+    if (res.status === 401 && path !== LOGIN) window.dispatchEvent(new Event(UNAUTHORIZED));
     const error = (await res.json().catch(() => ({}))) as { error?: string; message?: string };
     throw new ApiError(res.status, error.error ?? "error", error.message ?? res.statusText);
   }

@@ -1,5 +1,6 @@
 package dev.saul.agent.config;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -13,6 +14,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.FilterType;
 import org.springframework.context.annotation.Import;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -52,6 +54,14 @@ class LoginThrottleTest {
                 .andExpect(status().isTooManyRequests())
                 .andExpect(jsonPath("$.error").value("too_many_requests"));
         login("someone-new", "10.0.0.4").andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void cutsHugeUsernamesInTheLockoutKey() {
+        var req = new MockHttpServletRequest();
+        req.setRemoteAddr("10.0.0.5");
+        req.setParameter("username", "x".repeat(10_000));
+        assertThat(SecurityConfig.key(req)).isEqualTo("x".repeat(50) + "|10.0.0.5");
     }
 
     private ResultActions login(String username, String ip) throws Exception {

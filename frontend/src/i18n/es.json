@@ -65,6 +65,7 @@
     "sent": "Solicitud de reembolso de {{order}} enviada al gerente para su aprobación.",
     "cancelled": "Solicitud de reembolso cancelada.",
     "error": "No se pudo actualizar el reembolso. Inténtalo de nuevo.",
+    "stale": "Esta solicitud de reembolso caducó o el pedido ya tiene un reembolso pendiente. Pídeselo de nuevo al agente si aún lo necesitas.",
     "pending": "Reembolso por confirmar"
   },
   "approvals": {
@@ -80,7 +81,8 @@
     "approved": "Reembolso de {{order}} aprobado.",
     "denied": "Reembolso de {{order}} rechazado.",
     "loadError": "No se pudieron cargar los reembolsos pendientes.",
-    "error": "No se pudo guardar la decisión. Inténtalo de nuevo."
+    "error": "No se pudo guardar la decisión. Inténtalo de nuevo.",
+    "alreadyDecided": "Otro gerente ya decidió el reembolso de {{order}}."
   },
   "status": {
     "PENDING": "Pendiente",

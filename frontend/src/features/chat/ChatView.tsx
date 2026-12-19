@@ -91,6 +91,16 @@ export function ChatView({ userName }: Readonly<{ userName: string }>) {
   const [showNewMessages, setShowNewMessages] = useState(false);
   const logRef = useRef<HTMLDivElement>(null);
   const atBottom = useRef(true);
+  // The chat on screen. A reply or history that arrives after the user switched chats belongs to another one.
+  const shown = useRef(conversationId);
+
+  function show(id: string) {
+    shown.current = id;
+    setDrawerOpen(false);
+    setConversationId(id);
+    setMessages([]);
+    setLoadError(false);
+  }
 
   const loadSessions = useCallback(() => {
     api<SessionSummary[]>("/api/v1/chat/sessions").then(
@@ -130,23 +140,17 @@ export function ChatView({ userName }: Readonly<{ userName: string }>) {
   }
 
   function open(id: string) {
-    setDrawerOpen(false);
-    setConversationId(id);
-    setMessages([]);
-    setLoadError(false);
-    api<ChatMessage[]>(`/api/v1/chat/sessions/${id}/messages`).then(setMessages, () =>
-      setLoadError(true),
+    show(id);
+    api<ChatMessage[]>(`/api/v1/chat/sessions/${id}/messages`).then(
+      (list) => shown.current === id && setMessages(list),
+      () => shown.current === id && setLoadError(true),
     );
   }
 
-  function newChat() {
-    setDrawerOpen(false);
-    setConversationId(crypto.randomUUID());
-    setMessages([]);
-    setLoadError(false);
-  }
+  const newChat = () => show(crypto.randomUUID());
 
   async function send(message: string, retryIndex?: number) {
+    const id = conversationId;
     setSending(true);
     if (retryIndex === undefined) {
       setMessages((m) => [...m, { role: "user", text: message, at: new Date().toISOString() }]);
@@ -157,14 +161,19 @@ export function ChatView({ userName }: Readonly<{ userName: string }>) {
     }
     try {
       const res = await api<{ answer: string; pendingRefund: Proposal | null }>("/api/v1/chat", {
-        json: { conversationId, message },
+        json: { conversationId: id, message },
       });
+      setPending(res.pendingRefund); // per user, not per chat
+      if (shown.current !== id) {
+        loadSessions(); // the server kept the reply in its own chat; the list may have a new title
+        return;
+      }
       setMessages((m) => [...m, { role: "agent", text: res.answer, at: new Date().toISOString() }]);
-      setPending(res.pendingRefund);
       setAnnouncement(res.answer); // read once, when the reply is complete
       if (!atBottom.current) setShowNewMessages(true);
       if (messages.length === 0) loadSessions(); // a new chat now has a title
     } catch (err) {
+      if (shown.current !== id) return; // the failed message isn't on screen any more
       const failed = err instanceof ApiError && err.status === 429 ? "rateLimited" : "error";
       setMessages((m) => {
         const index = retryIndex ?? m.length - 1;
@@ -365,7 +374,9 @@ export function ChatView({ userName }: Readonly<{ userName: string }>) {
         )}
         <div className="px-4">
           {notice && (
-            <output className="block mx-auto mb-2 max-w-3xl text-sm text-success">
+            <output
+              className={`block mx-auto mb-2 max-w-3xl text-sm ${notice.failed ? "text-danger" : "text-success"}`}
+            >
               {t(notice.key, { order: notice.order })}
             </output>
           )}

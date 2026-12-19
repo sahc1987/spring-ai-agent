@@ -41,7 +41,7 @@ public class RefundService {
             OffsetDateTime createdAt,
             OffsetDateTime decidedAt) {}
 
-    private record OrderRef(long id, int totalCents) {}
+    private record OrderRef(long id, int totalCents, String status) {}
 
     private static final Log log = LogFactory.getLog(RefundService.class);
     private static final String SELECT_VIEW = """
@@ -153,6 +153,9 @@ public class RefundService {
      * count against the order total. A pending refund blocks new ones, so two refunds can never race for the rest.
      */
     private int check(OrderRef order, Integer amountCents) {
+        if (order.status().equals("CANCELLED")) {
+            throw new ResponseStatusException(CONFLICT, "A cancelled order can't be refunded.");
+        }
         RefundTotals totals =
                 jdbc.sql("""
                         select exists (select 1 from refunds where order_id = :id and status = 'PENDING') as pending,
@@ -184,7 +187,7 @@ public class RefundService {
     }
 
     private OrderRef findOrder(String orderNumber) {
-        return jdbc.sql("select id, total_cents from orders where order_number = :orderNumber")
+        return jdbc.sql("select id, total_cents, status from orders where order_number = :orderNumber")
                 .param("orderNumber", orderNumber)
                 .query(OrderRef.class)
                 .optional()

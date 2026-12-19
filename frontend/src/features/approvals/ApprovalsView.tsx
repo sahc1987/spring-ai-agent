@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, EmptyState, ErrorBanner, Spinner, StatusBadge } from "../../components/ui";
 import { dateTime, money } from "../../i18n";
-import { api, type Notice, type Refund } from "../../lib/api";
+import { api, ApiError, type Notice, type Refund } from "../../lib/api";
 
 // Below md the table becomes stacked cards through CSS, so there is one markup and table semantics stay.
 const CELL = "block px-3 py-1 md:table-cell md:py-2 md:align-top";
@@ -42,7 +42,13 @@ export function ApprovalsView() {
         key: approve ? "approvals.approved" : "approvals.denied",
         order: refund.orderNumber,
       });
-    } catch {
+    } catch (err) {
+      if (err instanceof ApiError && (err.status === 404 || err.status === 409)) {
+        // Another manager decided it first: the row is out of date, so drop it.
+        setRefunds((list) => list?.filter((r) => r.id !== refund.id));
+        setError(t("approvals.alreadyDecided", { order: refund.orderNumber }));
+        return;
+      }
       setError(t("approvals.error"));
     } finally {
       setBusy(undefined);

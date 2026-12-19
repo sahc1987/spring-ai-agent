@@ -2,16 +2,16 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui";
 import { money } from "../../i18n";
-import { api, type Notice, type Proposal } from "../../lib/api";
+import { api, ApiError, type Notice, type Proposal } from "../../lib/api";
 
 /** The refund the agent proposed. Nothing is stored until the employee confirms here. */
 export function ConfirmCard({
   proposal,
   onDone,
-}: {
+}: Readonly<{
   proposal: Proposal;
   onDone: (notice: Notice) => void;
-}) {
+}>) {
   const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
@@ -27,7 +27,13 @@ export function ConfirmCard({
         await api("/api/v1/refunds/proposal", { method: "DELETE" });
         onDone({ key: "refund.cancelled" });
       }
-    } catch {
+    } catch (err) {
+      // 404: the proposal was replaced or lost on a restart; 409: the order got a pending refund meanwhile.
+      // Either way this card can never be confirmed, so drop it and say why.
+      if (err instanceof ApiError && (err.status === 404 || err.status === 409)) {
+        onDone({ key: "refund.stale", failed: true });
+        return;
+      }
       setError(true);
     } finally {
       setBusy(false);
