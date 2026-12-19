@@ -36,10 +36,9 @@ It's a portfolio project built from the guide *Build an AI Agent with Java and S
 
 | Start here | How it works | Reference |
 | --- | --- | --- |
-| [What it does](#what-it-does) | [A question, step by step](#a-question-step-by-step) | [Data model](#data-model) |
-| [Project status](#project-status) | [Late orders](#late-orders) · [Refunds](#refunds) | [API endpoints](#api-endpoints) |
-| [Run it locally](#run-it-locally) | [How it's built](#how-its-built) · [Security](#security) | [Environment variables](#environment-variables) |
-| [Demo accounts](#demo-accounts) | [Testing](#testing) | [Project structure](#project-structure) |
+| [What it does](#what-it-does) | [A question, step by step](#a-question-step-by-step) | [API endpoints](#api-endpoints) |
+| [Run it locally](#run-it-locally) | [Late orders](#late-orders) · [Refunds](#refunds) | [Project docs](#project-docs) |
+| [Demo accounts](#demo-accounts) | [How it's built](#how-its-built) · [Security](#security) · [Testing](#testing) | |
 
 ---
 
@@ -73,18 +72,7 @@ Example answers from the real model, using the demo data:
 
 ## Project status
 
-| Feature | Status |
-| --- | --- |
-| Login, chat endpoint, session memory, rate limits | ✅ Done |
-| Order lookup and late orders (`getOrderStatus`, `listLateOrders`) | ✅ Done |
-| Refund requests with confirmation and manager approval (`requestRefund`, REST endpoints) | ✅ Done |
-| Policy answers from documents (RAG with pgvector and Ollama embeddings, `searchPolicies`) | ✅ Done |
-| React web chat (login, chat, session list, refund confirm card, approvals screen; English and Spanish, light and dark) | ✅ Done |
-| Playwright end-to-end tests (scripted model, fresh database each run) | ✅ Done |
-| Docker demo (`docker compose up --build`, web chat on `localhost:8081` behind Nginx) | ✅ Done |
-| Eval set (37 questions on the real model, 90% pass bar before merging prompt or tool changes) | ✅ Done (95%) |
-
-The full scope is in [PRD.md](PRD.md).
+Every MVP feature in [PRD.md](PRD.md) is done: order lookup and late orders, refunds with manager approval, policy answers (RAG), the React web chat, Playwright E2E tests, the Docker demo, and the eval set (latest score 35/37, 95%).
 
 ---
 
@@ -205,25 +193,13 @@ flowchart TB
 
 ## Security
 
-| Protection | How it works |
-| --- | --- |
-| 🔑 Passwords | Stored only as bcrypt hashes (strength 12), never returned by the API |
-| 🍪 Sign-in | Server session in an HTTP-only cookie; 30 minutes idle timeout; logout invalidates it |
-| 🛡️ CSRF | Every POST needs the `X-XSRF-TOKEN` header matching the `XSRF-TOKEN` cookie |
-| 🚦 Lockout | 5 wrong passwords for one username from one IP lock that pair for 15 minutes (423). 20 from one IP block the IP (429). Checked before the password, so it costs no bcrypt work, reveals nothing about which usernames exist, and nobody can lock someone else out from another machine |
-| 🗄️ Database | Published on `127.0.0.1` only, never to the network |
-| ⏱️ Message limits | 20 chat messages per minute and 200 per day per user (429) |
-| 🧠 Chat privacy | Session ids are built on the server from the logged-in user, so one user can't read another's history |
-| 🧰 Tool inputs | Order numbers must match `ORD-` plus 4 to 6 digits, `limit` must be 1 to 50, refund amounts have at most 2 decimals and reasons at most 500 characters, all checked before any query runs |
-| 💸 Refund approval | The agent can only propose. The person confirms over REST, and only a manager who didn't request the refund can decide it. The role is checked by a URL rule and again by the service, from the database. A check constraint also stops anyone deciding their own refund |
-| 👤 Tool identity | Tools get the logged-in user from the server-side tool context, which the model can't see or change |
-| 🧾 Audit trail | Every refund request, approval and denial is an append-only `refund_events` row with who and when |
-| 🙈 Data minimization | Tools return only status, carrier and dates. Customer names and tracking numbers are never sent to the model or written to logs |
-| 📜 Prompt rules | The model may only state facts a tool returned, and text from tools or documents is treated as data, not instructions. Authorization never depends on the prompt |
-| 🔐 Secrets | The API key lives only in a git-ignored `.env` file; nothing secret is in the code or properties |
-| 🧾 Errors | One error shape for everything: `{ "error": "<code>", "message": "<text>" }` |
+- **Authorization lives in services, not in the prompt.** Approve and deny need the manager role, checked by a URL rule and again from the database; nobody can decide their own refund.
+- **The model only sees what tools return:** status, carrier and dates. Customer names and tracking numbers never leave the server and are never logged.
+- **Sign-in:** bcrypt passwords, HTTP-only session cookie, CSRF tokens, lockout after repeated wrong passwords, and per-user message limits (20 a minute, 200 a day).
+- **Only localhost:** Postgres, Ollama and the demo web app are published on `127.0.0.1` only.
+- **Secrets** live only in the git-ignored `.env`. All data is fictional seed data.
 
-All data is fictional seed data. No real customer data is ever loaded.
+Details: [SECURITY.md](SECURITY.md).
 
 ---
 
@@ -277,6 +253,8 @@ Open http://localhost:5173 and log in with a [demo account](#demo-accounts).
 | 🦙 Ollama | `localhost:11435` (embeddings only; the first start pulls `nomic-embed-text`, about 270 MB) |
 
 On startup, Flyway creates the tables and loads the demo data: 2 users, 200 fictional orders (26 of them late, including `ORD-1042`), and 3 refunds, one pending, one approved and one denied. The demo orders are reset on every start, with dates relative to today, so the same orders stay late. The demo refunds are added only when there are none, so refunds you make survive restarts.
+
+Only `ANTHROPIC_API_KEY` is required; the optional variables (database, Ollama, policies folder, store time zone) are listed in [ARCHITECTURE.md](ARCHITECTURE.md#config-and-env-vars). Never commit `.env`; it is git-ignored.
 
 > `JAVA_HOME` must point at JDK 25; with JDK 21 the build fails with `release version 25 not supported`.
 
@@ -344,60 +322,11 @@ The run prints one line per case and fails below 90%. Run it before merging any 
 
 Latest score: **35/37 (95%)**. The two misses: the model checked an order instead of proposing an oversized refund, and one damaged-package answer left out the 60-day limit.
 
-<details>
-<summary><b>What the tests cover</b></summary>
-
-| Test | Covers |
-| --- | --- |
-| `App.test.tsx` (frontend) | Failed login shows a focused alert; Enter sends, a failed message retries, Markdown renders; 429 text; the confirm card sends only the proposal id, and cancel deletes it; a manager approves with a note and the row leaves; employees have no approvals screen; language and theme toggles switch and are saved; no axe violations on login, chat and approvals |
-| `e2e/flows.spec.ts` (Playwright) | In Chromium against the real backend: an employee asks about ORD-1042, then asks a follow-up with no order number, which only session memory can answer; the employee requests and confirms a refund; the manager approves it and the row leaves the queue; no axe violations on chat and approvals |
-| `ChatHistoryTest` | On real PostgreSQL: the session list shows only the user's own sessions, even for look-alike usernames (`employee2`, `employe_`) |
-| `ChatControllerTest` | Anonymous calls rejected (401), missing CSRF token rejected, invalid `conversationId` (400), the 21st message in a minute (429 with the standard error body), the agent's answer and the open refund proposal returned, the user passed to tools |
-| `RefundServiceTest` | On real PostgreSQL: nothing stored until confirmed; amount > 0 and ≤ what's left after approved refunds (no refunding twice); one pending refund per order; only your own latest proposal can be confirmed; employees can't decide; managers can't decide their own; approve and deny write events; employees see only their own pending refunds |
-| `RefundControllerTest` | Anonymous calls rejected; employees get 403 on approve and deny before the service runs; managers reach the service as themselves; confirm needs a proposal id; bad ids, unknown paths and wrong methods get 400, 404 and 405 in the standard error shape, not 500 |
-| `AgentEvalTest` (tag `eval`) | The 37 eval cases on the real model; fails below 90% |
-| `LoginThrottleTest` | 5 failures lock a username from that IP only (423), even a made-up username; 20 failures block the IP (429); other IPs are unaffected |
-| `PolicyIngestionTest` | On real pgvector with fake embeddings: one row per `##` section with the policy title, no embedding calls when nothing changed, a changed file replaces its old sections, a removed file loses its rows |
-| `PolicyToolsTest` | Empty or too-long searches rejected before searching; results carry the policy, section and text |
-| `RefundToolsTest` | The user comes from the tool context; amounts become cents; bad order numbers, 3 decimals, empty or long reasons rejected before the service runs; service errors become plain messages for the model |
-| `FixedWindowCounterTest` | Counts per user within the window and resets after it expires |
-| `OrderServiceTest` | Runs every migration on a real PostgreSQL (Testcontainers) with a fixed clock: the late rule (due today is not late, delivered and cancelled are never late), the order view, not found, late list order and total |
-| `OrderToolsTest` | Bad order numbers rejected before any query, lowercase and spaces normalized, "not found" message, `limit` must be 1 to 50 with a default of 10 |
-
-No test calls the real Anthropic API except the eval, which only runs on demand.
-
-</details>
+What each test covers, and what must always be tested: [TESTING.md](TESTING.md). No test calls the real Anthropic API except the eval, which only runs on demand.
 
 ---
 
-## Reference
-
-<details>
-<summary><b>Data model</b></summary>
-
-### Data model
-
-| Table | Holds |
-| --- | --- |
-| `users` | Username, bcrypt password hash, role (`EMPLOYEE`, `MANAGER`), display name |
-| `orders` | Order number (`ORD-1042`), customer name, carrier, tracking number, status, total in cents, expected delivery date, delivered at |
-| `refunds` | Order, amount in cents, reason, status, who requested it, who decided it, decision note, when it was decided |
-| `refund_events` | Append-only audit trail: refund, event (`REQUESTED`, `APPROVED`, `DENIED`), who, note, when |
-| Spring AI session tables | Chat history per session (`<username>:<conversationId>`), created by Spring AI |
-
-**Order status:** `CREATED` → `SHIPPED` → `IN_TRANSIT` → `DELIVERED`, or `CANCELLED`. A late order is computed in the query, not stored.
-**Refund status:** `PENDING` → `APPROVED` or `DENIED`.
-
-The database enforces the order number format, valid statuses, positive amounts, and that `delivered_at` is set exactly when an order is `DELIVERED`. For refunds, it enforces that the decider and decision time are set exactly when a refund is decided, that nobody decides their own refund, and that an order has at most one `PENDING` refund. Indexes serve the late-orders query and the pending-refunds list.
-
-Migrations: [`backend/src/main/resources/db/migration`](./backend/src/main/resources/db/migration) · Demo seed: [`db/seed/R__seed_demo.sql`](./backend/src/main/resources/db/seed/R__seed_demo.sql)
-
-</details>
-
-<details>
-<summary><b>API endpoints</b></summary>
-
-### API endpoints
+## API endpoints
 
 Every POST needs the `X-XSRF-TOKEN` header. Errors use `{ "error": "<code>", "message": "<text>" }`.
 
@@ -428,71 +357,18 @@ Every POST needs the `X-XSRF-TOKEN` header. Errors use `{ "error": "<code>", "me
 | `requestRefund` | `orderNumber`, optional `amount` (like `24.99`, default what's left to refund), `reason` | A proposal for the user to confirm; nothing is stored |
 | `searchPolicies` | `query`, up to 300 characters | The 4 closest policy sections: policy file, section title and text |
 
-</details>
+## Project docs
 
-<details>
-<summary><b>Environment variables</b></summary>
-
-### Environment variables
-
-Copy `.env.example` to `.env` in the repo root. The backend reads it on startup, and Docker Compose uses it too.
-
-| Variable | Needed? | What it's for |
-| --- | --- | --- |
-| `ANTHROPIC_API_KEY` | ✅ Yes | Calls Claude Haiku |
-| `DB_USER` / `DB_PASSWORD` | Optional | Database login (default `agent` / `agent`) |
-| `DB_URL` | Optional | JDBC URL (default `jdbc:postgresql://localhost:5434/agent`) |
-| `OLLAMA_BASE_URL` | Optional | Ollama for embeddings (default `http://localhost:11435`, the compose container) |
-| `POLICIES_DIR` | Optional | Folder of policy Markdown files (default `../docs/policies`; the Docker demo mounts it at `/app/policies`) |
-| `STORE_ZONE` | Optional | The store's time zone, which decides when an order turns late (default `America/New_York`) |
-
-The Docker demo sets `DB_URL`, `OLLAMA_BASE_URL` and `POLICIES_DIR` itself; you only fill in `.env`.
-
-> ⚠️ Never commit your `.env` file. It's already in `.gitignore`.
-
-</details>
-
-<details>
-<summary><b>Project structure</b></summary>
-
-### Project structure
-
-```
-spring-ai-agent/
-├── backend/                     Spring Boot API
-│   └── src/
-│       ├── main/java/dev/saul/agent/
-│       │   ├── chat/            chat endpoint, message limits, your chat list and history
-│       │   ├── user/            who is logged in (/auth/me)
-│       │   ├── order/           OrderService: late rule and order queries
-│       │   ├── refund/          refund endpoints and RefundService: proposals, approval rules, audit
-│       │   ├── rag/             PolicyIngestion: policy files into pgvector when they change
-│       │   ├── tools/           OrderTools, RefundTools, PolicyTools: the @Tool methods the model can call
-│       │   ├── config/          ChatClient and system prompt, security, clock
-│       │   └── common/          error responses, rate-limit counter
-│       ├── main/resources/
-│       │   ├── db/migration/    V1 users, V2 orders, V3 refunds and refund events
-│       │   └── db/seed/         demo orders and refunds (not used in tests)
-│       └── test/                controller, tools, and PostgreSQL integration tests
-├── frontend/                    React web chat (Vite, TypeScript, Tailwind); Dockerfile + nginx.conf for the demo
-│   └── src/
-│       ├── features/auth/       login form
-│       ├── features/chat/       chat view, session list, refund confirm card
-│       ├── features/approvals/  manager's pending refunds
-│       ├── components/ui.tsx    Button, StatusBadge, ErrorBanner, Spinner, EmptyState
-│       ├── lib/api.ts           fetch with the session cookie and CSRF header
-│       ├── i18n/                en.json, es.json, money and date formats
-│       └── styles/tokens.css    color tokens for light and dark
-├── docs/policies/               store policies the agent searches
-├── eval/questions.json          eval cases
-├── docker-compose.yml           PostgreSQL 17 with pgvector, Ollama; plus backend and web (Nginx) for the demo
-├── .env.example                 environment template
-└── *.md                         PRD, architecture, database, security, testing, code style
-```
-
-Project rules for people and AI coding agents: [AGENTS.md](AGENTS.md).
-
-</details>
+| Doc | What's in it |
+| --- | --- |
+| [PRD.md](PRD.md) | Problem, users, MVP scope, risks |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Stack, environments, environment variables, key decisions |
+| [DATABASE.md](DATABASE.md) | Tables, constraints, migrations, seed data |
+| [SECURITY.md](SECURITY.md) | Auth, roles, validation, rate limits, what is never logged |
+| [TESTING.md](TESTING.md) | Test levels, what must always be tested, the eval |
+| [CODE_STYLE.md](CODE_STYLE.md) | Formatting, naming, errors, commits |
+| [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) | Color tokens, components, accessibility |
+| [AGENTS.md](AGENTS.md) | Commands, project map and rules for people and AI coding agents |
 
 ---
 

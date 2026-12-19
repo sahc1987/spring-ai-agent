@@ -18,31 +18,11 @@ Status: Complete
 | RAG | `spring-ai-starter-vector-store-pgvector`, queried by the `searchPolicies` tool (no advisor) |
 | Database | PostgreSQL 17 with pgvector |
 | Frontend | Vite + React + TypeScript + Tailwind CSS |
-| Ops | Docker Compose, Spring Boot Actuator, Micrometer |
+| Ops | Docker Compose, Nginx (demo), Spring Boot Actuator (health only) |
 
 ## Repo structure
 
-One repo, two apps:
-
-```
-spring-ai-agent/
-├── backend/              Spring Boot app (Maven)
-│   └── src/main/java/dev/saul/agent/
-│       ├── config/       ChatClient, security, AI config
-│       ├── chat/         chat controller, session handling, request/response records
-│       ├── tools/        @Tool classes (OrderTools, RefundTools)
-│       ├── order/        orders feature: service (JdbcClient + SQL) and records
-│       ├── refund/       refunds feature: controller (confirm, pending, approve/deny) and service (JdbcClient + SQL)
-│       ├── rag/          policy ingestion
-│       ├── user/         users, roles, auth
-│       └── common/       error handling, rate limiting, logging
-├── frontend/             Vite + React app
-├── docs/policies/        store policy markdown files for RAG
-├── eval/                 eval questions (JSON) and runner
-├── docker-compose.yml
-├── PRD.md ... AGENTS.md
-└── README.md
-```
+One repo, two apps: `backend/` (Spring Boot, Maven, packages by feature) and `frontend/` (Vite + React), plus `docs/policies/` for RAG, `eval/` for the eval questions and `docker-compose.yml`. The package-by-package map is in [AGENTS.md](AGENTS.md#project-map).
 
 ## Hosting and environments
 
@@ -74,10 +54,10 @@ No MCP in the MVP.
 | `DB_URL` | JDBC URL | `jdbc:postgresql://localhost:5434/agent` |
 | `DB_USER` / `DB_PASSWORD` | Database login | `agent` / `agent` |
 | `OLLAMA_BASE_URL` | Embeddings | `http://localhost:11435` (the compose container; 11434 is left free for an Ollama installed on the host) |
+| `POLICIES_DIR` | Folder of policy Markdown files | `../docs/policies` (the Docker demo mounts it at `/app/policies`) |
 | `STORE_ZONE` | The store's time zone: when an order turns late | `America/New_York` |
-| `SPRING_PROFILES_ACTIVE` | `dev` or `demo` | `dev` |
 
-Fixed properties: `spring.ai.model.chat=anthropic`, `spring.ai.model.embedding=ollama`, `spring.ai.anthropic.chat.max-tokens=1024`. Secrets live in `.env` (git-ignored); `.env.example` is committed.
+Fixed properties: `spring.ai.model.chat=anthropic`, `spring.ai.model.embedding=ollama`, `spring.ai.anthropic.chat.max-tokens=1024`. Secrets live in `.env` (git-ignored); `.env.example` is committed. The Docker demo sets `DB_URL`, `OLLAMA_BASE_URL`, `POLICIES_DIR` and `STORE_ZONE` itself. There are no Spring profiles except `e2e`, used only by the Playwright tests.
 
 ## Diagram
 
