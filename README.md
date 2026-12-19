@@ -444,6 +444,7 @@ Copy `.env.example` to `.env` in the repo root. The backend reads it on startup,
 | `DB_URL` | Optional | JDBC URL (default `jdbc:postgresql://localhost:5434/agent`) |
 | `OLLAMA_BASE_URL` | Optional | Ollama for embeddings (default `http://localhost:11435`, the compose container) |
 | `POLICIES_DIR` | Optional | Folder of policy Markdown files (default `../docs/policies`; the Docker demo mounts it at `/app/policies`) |
+| `STORE_ZONE` | Optional | The store's time zone, which decides when an order turns late (default `America/New_York`) |
 
 The Docker demo sets `DB_URL`, `OLLAMA_BASE_URL` and `POLICIES_DIR` itself; you only fill in `.env`.
 

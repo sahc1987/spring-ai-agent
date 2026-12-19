@@ -96,8 +96,10 @@ public class SecurityConfig {
         };
     }
 
-    private static String key(HttpServletRequest req) {
-        return req.getParameter("username") + "|" + req.getRemoteAddr();
+    /** Cut to the column size (50), so huge fake usernames can't make the counter's keys grow without limit. */
+    static String key(HttpServletRequest req) {
+        String username = String.valueOf(req.getParameter("username"));
+        return username.substring(0, Math.min(username.length(), 50)) + "|" + req.getRemoteAddr();
     }
 
     private static void json(HttpServletResponse res, int status, String error, String message) throws IOException {

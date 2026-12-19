@@ -4,7 +4,8 @@ import { axe } from "vitest-axe";
 import { App } from "./App";
 import i18n from "./i18n";
 
-type Handler = (body: unknown) => [number, unknown?];
+type Reply = [number, unknown?];
+type Handler = (body: unknown) => Reply | Promise<Reply>;
 
 // ponytail: a fetch stub keyed by "METHOD path" instead of MSW; add MSW if handlers grow past this file.
 function mockApi(routes: Record<string, Handler | Handler[]>) {
@@ -18,7 +19,7 @@ function mockApi(routes: Record<string, Handler | Handler[]>) {
       const route = routes[key];
       const handler = Array.isArray(route) ? route.shift() : route;
       const [status, json] = handler
-        ? handler(body)
+        ? await handler(body)
         : [404, { error: "not_found", message: "Not found." }];
       return new Response(status === 204 ? null : JSON.stringify(json ?? {}), { status });
     }),
@@ -193,4 +194,61 @@ test("an unknown stored theme falls back to system and is overwritten", async ()
   expect(await screen.findByLabelText("Theme")).toHaveValue("system");
   expect(document.documentElement.dataset.theme).toBeUndefined();
   expect(localStorage.getItem("theme")).toBe("system");
+});
+
+test("an expired session shows the login form instead of a send error", async () => {
+  mockApi({
+    ...loggedInAs(EMPLOYEE),
+    "POST /api/v1/chat": () => [401, { error: "unauthorized", message: "Log in first." }],
+  });
+  render(<App />);
+  await userEvent.type(await screen.findByLabelText("Message"), "hi{Enter}");
+  expect(await screen.findByLabelText("Username")).toBeInTheDocument();
+  expect(screen.queryByText("The message wasn't sent.")).not.toBeInTheDocument();
+});
+
+test("a reply that arrives after switching chats stays out of the new chat", async () => {
+  let reply!: (r: Reply) => void;
+  mockApi({
+    ...loggedInAs(EMPLOYEE),
+    "POST /api/v1/chat": () => new Promise<Reply>((resolve) => (reply = resolve)),
+  });
+  render(<App />);
+  await userEvent.type(await screen.findByLabelText("Message"), "Where is ORD-1042?{Enter}");
+  const newChat = screen.getAllByRole("button", { name: "New chat" })[0] as HTMLElement;
+  await userEvent.click(newChat);
+  reply([200, { answer: "Late reply", pendingRefund: null }]);
+
+  const log = screen.getByRole("log");
+  await waitFor(() => expect(screen.getByLabelText("Message")).toBeEnabled());
+  expect(within(log).queryByText("Late reply")).not.toBeInTheDocument();
+  expect(within(log).queryByText("Where is ORD-1042?")).not.toBeInTheDocument();
+});
+
+test("a refund another manager already decided leaves the table with a message", async () => {
+  mockApi({
+    ...loggedInAs(MANAGER),
+    "GET /api/v1/refunds/pending": () => [
+      200,
+      [
+        {
+          id: 8,
+          orderNumber: "ORD-1011",
+          amountCents: 1000,
+          reason: "Damaged",
+          status: "PENDING",
+          requestedBy: "employee",
+          createdAt: "2026-12-12T10:00:00Z",
+        },
+      ],
+    ],
+    "POST /api/v1/refunds/8/deny": () => [409, { error: "conflict", message: "Already decided." }],
+  });
+  render(<App />);
+  await userEvent.click(await screen.findByRole("button", { name: "Approvals" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Deny refund" }));
+  expect(
+    await screen.findByText("The refund for ORD-1011 was already decided by another manager."),
+  ).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Deny refund" })).not.toBeInTheDocument();
 });

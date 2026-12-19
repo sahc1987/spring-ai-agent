@@ -4,20 +4,23 @@ import dev.saul.agent.tools.OrderTools;
 import dev.saul.agent.tools.PolicyTools;
 import dev.saul.agent.tools.RefundTools;
 import java.time.Clock;
+import java.time.ZoneId;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.session.SessionService;
 import org.springframework.ai.session.advisor.SessionAdvisors;
 import org.springframework.ai.session.compaction.TurnCountTrigger;
 import org.springframework.ai.session.compaction.WindowCompactionStrategy;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 @Configuration
 public class AgentConfig {
 
+    /** The store's own zone decides what "today" and "late" mean, not the server's (UTC in Docker). */
     @Bean
-    Clock clock() {
-        return Clock.systemDefaultZone();
+    Clock clock(@Value("${store.zone:America/New_York}") ZoneId zone) {
+        return Clock.system(zone);
     }
 
     @Bean

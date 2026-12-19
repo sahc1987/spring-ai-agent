@@ -42,7 +42,9 @@ All data is fictional seed data. No real customer data is ever loaded.
   - only Nginx is published, on `127.0.0.1:8081`; the backend has no published port, and Postgres and Ollama stay on localhost;
   - Nginx overwrites `X-Forwarded-For` with the client address (never appends), and the backend runs with `server.forward-headers-strategy=native`, so the per-IP login lockout counts real clients, not the proxy;
   - both app containers run as unprivileged users: the backend as `nobody`, Nginx as `nginx` (the `nginx-unprivileged` image, port 8080 inside the container);
-  - the web image installs npm packages with `--ignore-scripts`, so no package install script runs during the build.
+  - the web image installs npm packages with `--ignore-scripts`, so no package install script runs during the build;
+  - Nginx sends `X-Frame-Options: DENY`, `frame-ancestors 'none'`, `nosniff` and `no-referrer` on the app page, so no other site can frame it (Spring sets the same on `/api`);
+  - every base image is pinned to a version (no `latest`); bump the tags on purpose.
 - No secrets in `application*.properties`, tests or the frontend bundle.
 - The API key is rotated if it ever appears in a commit, log or screenshot.
 

@@ -74,6 +74,7 @@ No MCP in the MVP.
 | `DB_URL` | JDBC URL | `jdbc:postgresql://localhost:5434/agent` |
 | `DB_USER` / `DB_PASSWORD` | Database login | `agent` / `agent` |
 | `OLLAMA_BASE_URL` | Embeddings | `http://localhost:11435` (the compose container; 11434 is left free for an Ollama installed on the host) |
+| `STORE_ZONE` | The store's time zone: when an order turns late | `America/New_York` |
 | `SPRING_PROFILES_ACTIVE` | `dev` or `demo` | `dev` |
 
 Fixed properties: `spring.ai.model.chat=anthropic`, `spring.ai.model.embedding=ollama`, `spring.ai.anthropic.chat.max-tokens=1024`. Secrets live in `.env` (git-ignored); `.env.example` is committed.

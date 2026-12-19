@@ -6,7 +6,7 @@ import { ApprovalsView } from "./features/approvals/ApprovalsView";
 import { LoginForm } from "./features/auth/LoginForm";
 import { ChatView } from "./features/chat/ChatView";
 import { LANGUAGES } from "./i18n";
-import { api, type Me } from "./lib/api";
+import { api, UNAUTHORIZED, type Me } from "./lib/api";
 
 const THEMES = ["system", "light", "dark"] as const;
 type Theme = (typeof THEMES)[number];
@@ -32,6 +32,15 @@ export function App() {
   useEffect(() => applyTheme(theme), [theme]);
   useEffect(() => {
     api<Me>("/api/v1/auth/me").then(setMe, () => setMe(null)); // 401 = show the login form
+  }, []);
+  // The session expired while the app was open: back to the login form instead of errors everywhere.
+  useEffect(() => {
+    const expired = () => {
+      setMe(null);
+      setView("chat");
+    };
+    window.addEventListener(UNAUTHORIZED, expired);
+    return () => window.removeEventListener(UNAUTHORIZED, expired);
   }, []);
 
   async function logout() {

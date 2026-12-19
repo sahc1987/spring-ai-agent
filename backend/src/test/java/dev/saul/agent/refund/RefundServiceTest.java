@@ -40,7 +40,16 @@ class RefundServiceTest {
                                                 expected_delivery_date)
                             values (:number, 'Test Customer', 'UPS', 'IN_TRANSIT', 5000, current_date)""").param("number", "ORD-" + (2000 + i)).update();
         }
+        jdbc.sql("""
+                        insert into orders (order_number, customer_name, carrier, status, total_cents,
+                                            expected_delivery_date)
+                        values ('ORD-2099', 'Test Customer', 'UPS', 'CANCELLED', 5000, current_date)""").update();
         service = new RefundService(jdbc);
+    }
+
+    @Test
+    void cancelledOrdersCantBeRefunded() {
+        assertStatus(() -> service.propose("employee", "ORD-2099", null, "x"), 409);
     }
 
     @Test
