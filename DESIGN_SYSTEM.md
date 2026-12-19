@@ -8,7 +8,7 @@ Friendly internal tool: neutral grays, one blue accent, a warm yellow for the us
 
 ## Color tokens (light + dark)
 
-Defined as CSS variables in `frontend/src/styles/tokens.css` and mapped into Tailwind (`theme.extend.colors`). The theme toggle has three states, System / Light / Dark (default System, which follows `prefers-color-scheme`). It sets `data-theme` on `<html>` and is saved in `localStorage`. Components use tokens only, never raw hex.
+Defined as CSS variables in `frontend/src/styles/tokens.css` and mapped into Tailwind 4 with `@theme inline`. The theme toggle has three states, System / Light / Dark (default System, which follows `prefers-color-scheme`). It sets `data-theme` on `<html>` and is saved in `localStorage`. Components use tokens only, never raw hex.
 
 | Token | Light | Dark | Use |
 | --- | --- | --- | --- |
@@ -53,15 +53,14 @@ System font stack: `ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif`; c
 
 | Component | Notes |
 | --- | --- |
-| `AppShell` | Top bar (title, language toggle, theme toggle, user menu) + sidebar + main panel |
+| `AppShell` | Top bar (title, nav, language and theme toggles, signed-in name, log out) + sidebar + main panel |
 | `LoginForm` | Visible labels, error shown under the form and announced with `role="alert"`, focus moves to the error after a failed attempt |
 | `SessionList` | Sidebar list of chat sessions grouped Today / Earlier, one line each (title, then time or date in monospace); the open chat has a 2 px accent bar on the left. "New chat" is a secondary button |
 | `ChatHeader` | Card at the top of the chat: agent icon with a green online dot, the app name as the page `h1`, and a one-line subtitle ("Orders · Refunds · Policies"); on small screens it also holds the chat-list menu button |
 | `ChatThread` | Bubbles in a centered column up to 48 rem wide. Agent messages are on the left in a `--surface` bubble with a bot-icon avatar; user messages are on the right in a `--user-bubble` bubble with the user's initials. Each bubble has its time under it, and a visually hidden "You" / "Agent" label, because the avatars are decorative. Long words wrap anywhere, so nothing scrolls sideways. The empty state is one agent bubble with the hint text. Order numbers render in monospace on `--surface-muted`. Agent replies render Markdown (lists, tables, bold) with no raw HTML. Auto-scroll only when the user is already at the bottom; otherwise show a "New messages" button. Times are always visible |
-| `TypingIndicator` | Agent bubble with three bouncing dots and a visually hidden "Agent is thinking" while waiting; text "Checking orders" when a tool runs; replaced by the answer |
-| `MessageError` | Inline error under a failed message with a Retry button; 429 shows "You've hit the message limit. Try again in N seconds." |
+| `TypingIndicator` | Agent bubble with three bouncing dots and a visually hidden "Agent is thinking" while waiting; replaced by the answer |
+| `MessageError` | Inline error under a failed message with a Retry button; 429 shows "You've hit the message limit. Try again later." |
 | `ChatInput` | A rounded pill: a textarea that grows with its content (Enter sends, Shift+Enter new line) and a round primary send button; the pill's outline is the focus ring. Visually hidden label; counter shown from 1800 characters on; input stays enabled while the agent answers, send is blocked until it finishes |
-| `ToolCallChip` | Small muted chip under an agent message: "Looked up ORD-1042" |
 | `ConfirmCard` | One rounded card on `--surface` with an accent border, above the input: "Refund to confirm" label, order (monospace), amount, reason, Confirm / Cancel. Field names are visually hidden but read by screen readers |
 | `ApprovalsTable` | Manager screen: pending refunds with Approve / Deny and a note field |
 | `StatusBadge` | Order and refund states, colored with success / warning / danger |
@@ -82,7 +81,7 @@ WCAG 2.2 AA:
 - Full keyboard use: tab order, Enter to send, Escape closes the drawer.
 - The thread is a `role="log"` list; a separate visually hidden `aria-live="polite"` region announces each agent reply once it is complete (never token by token). Buttons and icon-only controls have `aria-label`.
 - Target size at least 24 x 24 px; focus is never hidden behind the top bar or drawer (WCAG 2.4.11).
-- `prefers-reduced-motion: reduce` turns off the typing-dot animation, drawer slide and smooth scroll.
+- `prefers-reduced-motion: reduce` turns off every animation and transition (typing dots, spinner, hover fades).
 - Form errors linked with `aria-describedby`; status is never shown by color alone (badge text too).
 
 ## Languages / i18n
@@ -95,10 +94,9 @@ WCAG 2.2 AA:
 ## Icons and imagery
 
 - `lucide-react` outline icons, 16 px inline and 20 px in buttons, `aria-hidden` when decorative.
-- No photos or illustrations. Empty states use one icon plus text and an action ("New chat").
+- No photos, illustrations, logos or trademarks of real companies. Empty states use one icon plus text.
 
 ## Motion
 
-- Hover and state changes 150 ms, drawer 200 ms, ease-out; nothing animates width or height.
+- Only button color changes (150 ms, ease-out), the spinner and the typing dots move; the drawer and scrolling don't animate, and nothing animates width or height.
 - All motion is off under `prefers-reduced-motion: reduce`.
-- No logos or trademarks of real companies.

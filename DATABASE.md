@@ -4,7 +4,7 @@ Status: Complete
 
 ## Engine and hosting
 
-PostgreSQL 17 with the pgvector extension, image `pgvector/pgvector:pg17`, running in Docker Compose (service `postgres`, volume `pgdata`). One database, `agent`, holds app data, session memory and vectors.
+PostgreSQL 17 with the pgvector extension, image `pgvector/pgvector:1.0.0-pg17`, running in Docker Compose (service `postgres`, volume `pgdata`). One database, `agent`, holds app data, session memory and vectors.
 
 ## ORM / query layer
 
@@ -16,14 +16,14 @@ Spring `JdbcClient` with plain SQL for app tables; rows map straight to records 
 | --- | --- |
 | `users` | `id` bigint PK, `username` unique, `password_hash` (bcrypt), `role` (`EMPLOYEE`, `MANAGER`), `display_name`, `created_at`, `updated_at` |
 | `orders` | `id` bigint PK, `order_number` unique (e.g. `ORD-1042`), `customer_name`, `carrier`, `tracking_number`, `status` (`CREATED`, `SHIPPED`, `IN_TRANSIT`, `DELIVERED`, `CANCELLED`), `total_cents` int, `expected_delivery_date` date, `delivered_at` timestamptz null, `created_at`, `updated_at` |
-| `refunds` | `id` bigint PK, `order_id` FK, `amount_cents` int, `reason` text, `status` (`PENDING`, `APPROVED`, `DENIED`), `requested_by` FK users, `decided_by` FK users null, `decision_note` text null, `created_at`, `updated_at`, `decided_at` null |
-| `refund_events` | `id` bigint PK, `refund_id` FK, `event_type` (`REQUESTED`, `APPROVED`, `DENIED`), `actor_id` FK users, `note` text null, `created_at` |
+| `refunds` | `id` bigint PK, `order_id` FK, `amount_cents` int, `reason` varchar(500), `status` (`PENDING`, `APPROVED`, `DENIED`), `requested_by` FK users, `decided_by` FK users null, `decision_note` varchar(500) null, `created_at`, `updated_at`, `decided_at` null |
+| `refund_events` | `id` bigint PK, `refund_id` FK, `event_type` (`REQUESTED`, `APPROVED`, `DENIED`), `actor_id` FK users, `note` varchar(500) null, `created_at` |
 | Spring AI session tables | Created by `spring-ai-session-jdbc`; session id = `<username>:<conversationId>` |
 | `vector_store` | Created by Spring AI pgvector: `id`, `content`, `metadata` jsonb (source file, section), `embedding` vector(768) |
 
-A late order is one where `status` is not `DELIVERED` or `CANCELLED` and `expected_delivery_date < current_date`. It is computed in the query, not stored.
+A late order is one where `status` is not `DELIVERED` or `CANCELLED` and `expected_delivery_date` is before today in the store's time zone (`STORE_ZONE`). It is computed in the query, not stored.
 
-Refund flow in data terms: the tool `requestRefund` only checks the refund and keeps a proposal in memory (nothing is written). The employee confirms it with `POST /api/v1/refunds/confirm`, which inserts a `PENDING` refund and a `REQUESTED` event. A manager approves or denies it from the approvals screen through a plain REST call, which updates the refund and adds an event. No money moves.
+Refund flow in data terms: `requestRefund` writes nothing; `POST /api/v1/refunds/confirm` inserts a `PENDING` refund and a `REQUESTED` event; approve or deny updates the refund and adds an event. Cancelled orders can't be refunded (checked in `RefundService`). No money moves.
 
 ## Relationships
 
@@ -50,14 +50,14 @@ erDiagram
 ## Migrations strategy
 
 - Flyway, SQL files in `backend/src/main/resources/db/migration`, named `V1__create_users.sql`, `V2__create_orders.sql`, and so on. Never edit an applied migration; add a new one.
-- Spring AI tables: `spring.ai.session.repository.jdbc.initialize-schema=always` and `spring.ai.vectorstore.pgvector.initialize-schema=true` in `dev` and `demo` profiles only.
+- Spring AI tables: `spring.ai.session.repository.jdbc.initialize-schema=always` and `spring.ai.vectorstore.pgvector.initialize-schema=true` on every start (Spring AI creates them if missing).
 - Only Flyway changes the schema; nothing generates DDL from code.
 
 ## Seed data
 
-- Flyway repeatable migration `db/seed/R__seed_demo.sql`, kept out of `db/migration` so tests never load it. It re-runs on every start (a `${flyway:timestamp}` placeholder changes its checksum), so dates stay relative to today. It runs in every profile for now; move it to `dev`/`demo` only when a real environment exists:
-  - 2 users: `employee` (EMPLOYEE) and `manager` (MANAGER), demo passwords documented in the README.
-  - About 200 fictional orders across all statuses, about 25 of them late.
+- V1 adds the 2 demo users, `employee` (EMPLOYEE) and `manager` (MANAGER); passwords are in the README. Tests get them too.
+- Flyway repeatable migration `db/seed/R__seed_demo.sql`, kept out of `db/migration` so tests never load it. It re-runs on every start (a `${flyway:timestamp}` placeholder changes its checksum), so dates stay relative to today. It runs in every profile for now; split it out when a real environment exists:
+  - 200 fictional orders across all statuses, 26 of them late (including `ORD-1042`).
   - 3 refunds in different states (inserted only when the table is empty, so refunds made in the demo survive restarts).
 - Policy documents in `docs/policies/*.md` (refunds, damaged or lost packages, shipping delays, returns, what to tell the customer) ingested into `vector_store` at startup, one row per `##` section with metadata `source`, `section` and the file's SHA-256 `hash`. A file is re-embedded only when its hash changed (new rows are added before the old ones are deleted), and rows of removed files are deleted.
 
@@ -69,6 +69,4 @@ erDiagram
 
 ## Backups and retention
 
-- Script `scripts/backup.ps1` runs `docker compose exec postgres pg_dump -Fc agent` into `backups/agent-YYYY-MM-DD.dump`.
-- Scheduled daily with Windows Task Scheduler; keeps the last 7 dumps and deletes older ones.
-- `backups/` is git-ignored. Restore: `pg_restore --clean -d agent <file>` (documented in the README).
+None: a local demo with fictional data, and the seed rebuilds the orders on every start. To keep a copy anyway: `docker compose exec -T postgres pg_dump -U agent -Fc agent > agent.dump`, and restore with `pg_restore --clean -d agent`.

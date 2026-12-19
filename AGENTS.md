@@ -27,7 +27,7 @@ Chat runs on Anthropic Claude Haiku; embeddings on local Ollama. Everything runs
 ```
 backend/src/main/java/dev/saul/agent/
   config/   ChatClient, Security, AI config      chat/    chat controller, sessions
-  tools/    OrderTools, RefundTools              order/   orders feature
+  tools/    Order, Refund, PolicyTools           order/   orders feature
   refund/   refunds + approvals                  rag/     policy ingestion
   user/     users, roles, auth                   common/  errors, rate limits, logging
 backend/src/main/resources/db/migration/        Flyway migrations

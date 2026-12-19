@@ -19,7 +19,7 @@ Customers never talk to the agent directly.
 
 ## Goals and success metrics
 
-- Eval set of 30 questions passes at 90% or higher: the agent calls the expected tool or states the expected fact.
+- The eval set (37 cases) passes at 90% or higher: the agent calls the expected tool or states the expected fact.
 - Public GitHub repo with README, diagrams and a demo a recruiter can run locally.
 - Covers every step of the guide: ChatClient, tools, session memory, RAG, human approval, tests, deploy.
 

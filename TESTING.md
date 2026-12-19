@@ -9,7 +9,7 @@ Status: Complete
 | Unit (backend) | Services, `@Tool` methods, validators, error mapping | No (mocks/fakes) |
 | Slice (backend) | Controllers with `@WebMvcTest`, security rules, mocked `ChatClient` | No |
 | Integration (backend) | Repositories, Flyway migrations, session memory, pgvector, full Spring context | No (stub `ChatModel`) |
-| Unit (frontend) | Components, hooks, API client, i18n keys | No |
+| Unit (frontend) | The app's screens and flows, rendered with a stubbed `fetch` | No |
 | E2E | Key flows in a real browser against the real backend and a fresh database | No (scripted `ChatModel`) |
 | Eval | Agent behavior on a fixed question set | Yes (real Claude Haiku) |
 
@@ -23,35 +23,35 @@ Status: Complete
   - Vite on port 5174, proxying to the backend on 8091.
 
   The scripted model calls `requestRefund` when the message says "refund" and `getOrderStatus` otherwise, using the latest order number in the user's messages; its reply echoes the tool result. The backend is never reused between runs, because a reused one already holds the refund. Vitest only picks up `src/**/*.test.*`.
-- **Eval:** `eval/questions.json` (30 questions with expected tool calls or facts) and `AgentEvalTest`, tagged `eval`, which runs them against the real model on a fresh Testcontainers database with the demo seed. A case passes when the expected tools were called, forbidden tools were not, and the answer contains every `mustContain` fact (`a|b` means either) and no `mustNotContain` text. Tool calls are recorded from Spring AI's tool-calling observations. The test prints one line per case and fails below 90%. Plain `./mvnw test` excludes the `eval` tag (Surefire `excludedGroups`); `-Dgroups=eval` turns on a Maven profile that runs only the eval.
+- **Eval:** `eval/questions.json` (37 cases with expected tool calls or facts) and `AgentEvalTest`, tagged `eval`, which runs them against the real model on a fresh Testcontainers database with the demo seed. A case passes when the expected tools were called, forbidden tools were not, and the answer contains every `mustContain` fact (`a|b` means either) and no `mustNotContain` text. Tool calls are recorded from Spring AI's tool-calling observations. The test prints one line per case and fails below 90%. Plain `./mvnw test` excludes the `eval` tag (Surefire `excludedGroups`); `-Dgroups=eval` turns on a Maven profile that runs only the eval.
 
 ## What must always be tested
 
 - **Authorization:** an employee cannot approve a refund; a manager cannot approve their own refund; users cannot read other users' sessions; every `/api/v1` route rejects anonymous calls.
-- **Refund safety:** `requestRefund` creates nothing until confirmed; amount must be > 0 and not above what's left after approved refunds; only one pending refund per order; approve/deny write a `refund_events` row.
+- **Refund safety:** `requestRefund` creates nothing until confirmed; amount must be > 0 and not above what's left after approved refunds; only one pending refund per order; cancelled orders can't be refunded; approve/deny write a `refund_events` row.
 - **Tools:** input validation (order number format, `limit` 1 to 50), not-found messages, `ToolContext` user id is used instead of any id the model passes.
 - **Late orders query:** the late rule (not delivered or cancelled, expected date before today) with fixed clock (`Clock` bean).
 - **Session memory:** a follow-up in the same session sees the earlier turn; a different user's session id is rejected.
 - **Rate limits:** the 21st message in a minute returns 429 with the standard error body.
 - **Migrations:** Flyway runs clean on an empty database (integration tests run every migration in `db/migration`).
-- **Frontend:** login errors, chat send/retry, ConfirmCard confirm/cancel, ApprovalsTable approve/deny, language and theme toggles, no axe violations.
+- **Frontend:** login errors, an expired session returns to the login form, chat send/retry, a reply after switching chats stays out of the new chat, ConfirmCard confirm/cancel, approvals approve/deny and an already-decided refund, language and theme toggles, no axe violations.
 - **E2E flows:** (1) employee logs in, asks about an order, asks a follow-up; (2) employee requests and confirms a refund; (3) manager approves it and the status updates.
 
 ## Coverage target
 
-No numeric target. The list above is the bar: a PR that touches one of those areas must include or update the matching tests. JaCoCo and Vitest coverage reports are generated for review, not enforced.
+No numeric target. The list above is the bar: a PR that touches one of those areas must include or update the matching tests.
 
 ## Test data and fixtures
 
 - Integration tests: Flyway migrations (V1 adds the 2 demo users) plus a few rows each test class inserts itself, with known statuses and dates. The demo seed is not used in tests.
 - Fixed `Clock` at 2026-12-15T12:00:00Z so "late" is stable.
-- Builders for test objects (`OrderFixtures.lateOrder()`), not shared mutable state.
-- Frontend: MSW handlers in `src/test/handlers.ts` with typed fixtures.
+- Each test class inserts its own rows; no shared mutable state.
+- Frontend: the `mockApi` fetch stub in `App.test.tsx`, one handler per "METHOD path".
 - Eval questions use the demo seed; expected answers reference seeded order numbers.
 
 ## CI pipeline and when tests run
 
-No CI for now (per CODE_STYLE.md). Run locally:
+No CI besides the SonarCloud analysis on each PR. Run locally:
 
 | When | Command |
 | --- | --- |
